@@ -40,6 +40,7 @@ com.YoStarEN.MahjongSoul
 com.YoStarEN.StellaSora
 com.YoStarJP.MajSoul
 com.YoStar.AetherGazer
+com.Yostar.AzurpromiliaJP
 com.YostarJP.BlueArchive
 com.YoStarJP.Arknights
 com.ZeroCastleGameStudioINTL.StrikeBusterPrototype
@@ -48,6 +49,7 @@ com.actgames.bbee
 com.activision.callofduty.shooter
 com.activision.callofduty.warzone
 com.albiononline
+com.aihasto.miside.android
 com.aligames.kuang.kybc
 com.aligames.kuang.kybc.huawei
 com.alightcreative.motion
@@ -393,6 +395,7 @@ com.tencent.af
 com.tencent.baiyeint
 com.tencent.hhw
 com.tencent.ig
+com.tencent.igfit
 com.tencent.iglite
 com.tencent.jkchess
 com.tencent.letsgo

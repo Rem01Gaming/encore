@@ -8,3 +8,5 @@ description=Special performance module for your Device.
 updateJson=https://encore.rem01gaming.dev/api/update.json
 banner=banner.webp
 webuiIcon=webroot/icon.webp
+entrypoint=com.rem01gaming.encore.ZygoteEntry
+attachNativeLibs=false

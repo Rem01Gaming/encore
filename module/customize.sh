@@ -169,6 +169,7 @@ cp "$TMPDIR"/libs/"$ARCH_TMP"/* "$MODPATH/bin"
 rm -rf "$TMPDIR/libs"
 
 extract "$ZIPFILE" "zygisk/$ARCH_TMP.so" "$MODPATH"
+unzip -o "$ZIPFILE" "classes*.dex" "packages/*" -d "$MODPATH" -x "*.sha256" >&2
 
 # Skip mountify
 touch "$MODPATH/skip_mountify"
@@ -210,6 +211,8 @@ rm -rf "$MODULE_CONFIG/config"
 ui_print "- Permission setup"
 set_perm_recursive "$MODPATH/bin" 0 0 0755 0755
 set_perm_recursive "$MODPATH/zygisk" 0 0 0755 0644
+set_perm_recursive "$MODPATH/packages" 0 0 0755 0644
+for dex in "$MODPATH"/classes*.dex; do set_perm "$dex" 0 0 0644; done
 
 # Gamelist setup
 if [ ! -f "$MODULE_CONFIG/gamelist.json" ]; then

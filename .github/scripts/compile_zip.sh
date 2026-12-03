@@ -24,18 +24,23 @@ sed -i "s/versionCode=.*/versionCode=$version_code/" module/module.prop
 cp -r ./libs module
 
 if [ ! -f ./zygote/out/zygisk/arm64-v8a.so ] || [ ! -f ./zygote/out/zygisk/armeabi-v7a.so ]; then
-	echo "Zygisk libraries are missing. Build the zygote project before packaging." >&2
+	echo "Zygisk libraries are missing." >&2
 	exit 1
 fi
-mkdir -p module/zygisk
+
+if ! ls ./zygote/out/classes*.dex >/dev/null 2>&1 || [ ! -d ./zygote/out/packages ]; then
+	echo "Zygisk dex/packages are missing." >&2
+	exit 1
+fi
+
+mkdir -p module/zygisk module/packages
 cp ./zygote/out/zygisk/*.so module/zygisk/
+cp ./zygote/out/classes*.dex module/
+cp ./zygote/out/packages/* module/packages/
 
 cp -r ./scripts/* module/bin
-cp gamelist.txt module
 cp LICENSE module
 cp NOTICE.md module
-
-find ./config -mindepth 1 -maxdepth 1 ! -name "README.md" -exec cp -r {} ./module/config \;
 
 # Download banner image
 wget -O module/banner.webp https://encore.rem01gaming.dev/ogp/default.webp

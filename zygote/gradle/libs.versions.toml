@@ -1,10 +1,14 @@
 [versions]
 #noinspection GradleDependency,AndroidGradlePluginVersion
+agp = "9.3.2"
 androidvmtools = "c1da5dd"
-gradle = "9.3.2"
 sununsafewrapper = "v1.0.2"
+zygoteloader = "bf5078e182"
+
+[plugins]
+agp-app = { id = "com.android.application", version.ref = "agp" }
+zygoteloader = { id = "com.github.aerath-stuff.ZygoteLoader", version.ref = "zygoteloader" }
 
 [libraries]
-gradle = { module = "com.android.tools.build:gradle", version.ref = "gradle" }
 io-github-vova7878-androidvmtools = { module = "com.github.aerath-stuff:AndroidVMTools", version.ref = "androidvmtools" }
 io-github-vova7878-sununsafewrapper = { module = "io.github.vova7878:SunUnsafeWrapper", version.ref = "sununsafewrapper" }

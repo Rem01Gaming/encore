@@ -43,7 +43,7 @@ public final class ToastBridge {
     private ToastBridge() {
     }
 
-    public static synchronized void install(ClassLoader loader) {
+    public static synchronized void install() {
         if (started) return;
         started = true;
 
