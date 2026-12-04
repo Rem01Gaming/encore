@@ -1,0 +1,6 @@
+add_subdirectory(BinderNDK)
+add_subdirectory(BinderMonitor)
+add_subdirectory(DeviceInfo)
+add_subdirectory(EncoreUtility)
+add_subdirectory(GameRegistry)
+add_subdirectory(InotifyWatcher)

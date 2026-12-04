@@ -1,5 +1,10 @@
 *.zip
-obj/
-libs/
 .idea/
 .vscode/
+.gradle/
+build/
+.cxx/
+.externalNativeBuild/
+local.properties
+.DS_Store
+captures/
