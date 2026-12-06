@@ -9,13 +9,14 @@ on:
     paths:
       - '.github/workflows/build.yml'
       - '.github/scripts/**'
-      - 'java/**'
-      - 'jni/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'daemon/**'
       - 'zygote/**'
-      - 'scripts/**'
       - 'module/**'
       - 'webui/**'
-      - 'gamelist.txt'
       - 'version'
 
 concurrency:
@@ -36,40 +37,21 @@ jobs:
       - name: Android SDK Setup
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK Platform
-        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-
-      - name: NDK Setup
-        uses: nttld/setup-ndk@v1
-        with:
-          ndk-version: r30
-
-      - name: Build Zygisk Module
-        working-directory: zygote
-        run: ./gradlew build
+      - name: Install SDK, NDK and CMake
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;3.22.1"
 
       - name: Bun Setup
         uses: oven-sh/setup-bun@v2
 
-      - name: Build Encore Daemon
-        run: ndk-build -j$(nproc --all)
-
-      - name: Build WebUI
-        working-directory: webui
-        run: |
-          bun install
-          bun run build
-          cp -r ./dist/* ../module/webroot
-
-      - name: Compile Flashable Zip
+      - name: Build Flashable Zip
         id: compileZip
-        run: bash .github/scripts/compile_zip.sh
+        run: ./gradlew zipRelease
 
       - name: Upload Build Artifact
         uses: actions/upload-artifact@v7
         with:
           name: encore-build
-          path: ${{ steps.compileZip.outputs.zipName }}
+          path: ${{ steps.compileZip.outputs.zipPath }}
 
       - name: Upload To Telegram
         if: github.event_name != 'pull_request' && env.CHAT_ID != '' && env.BOT_TOKEN != ''
@@ -83,4 +65,4 @@ jobs:
           TITLE: Encore Tweaks
         run: |
           export VERSION=$(git rev-list --count HEAD)
-          bash .github/scripts/telegram_bot.sh ${{ steps.compileZip.outputs.zipName }}
+          bash .github/scripts/telegram_bot.sh ${{ steps.compileZip.outputs.zipPath }}

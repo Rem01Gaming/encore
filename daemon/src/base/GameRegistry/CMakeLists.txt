@@ -1,0 +1,1 @@
+encore_add_library(GameRegistry rapidjson spdlog)

@@ -1,0 +1,1 @@
+encore_add_library(EncoreUtility rapidjson spdlog)
