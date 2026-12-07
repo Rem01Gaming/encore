@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 Rem01Gaming
+ * Copyright (C) 2024-2026 Rem01Gaming
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -35,14 +35,13 @@ public final class ZygoteEntry {
     public static void main() {
         String pkg = ZygoteLoader.getPackageName();
         try {
-            if (ZygoteLoader.PACKAGE_SYSTEM_SERVER.equals(pkg)) {
-                BinderResolver.start();
-            } else if (SYSTEM_UI.equals(pkg)) {
-                if (SYSTEM_UI.equals(ZygoteLoader.getProcessName())) {
-                    ToastBridge.install();
-                }
-            } else {
+            if (!SYSTEM_UI.equals(pkg)) {
                 Log.w(TAG, "unexpected injection target: " + pkg);
+            } else if (SYSTEM_UI.equals(ZygoteLoader.getProcessName())) {
+                new EncoreBridge()
+                        .register("RESOLVE", BinderResolver::resolve)
+                        .register("TOAST", ToastNotification::show)
+                        .start();
             }
         } catch (Throwable t) {
             Log.e(TAG, "failed to start in " + pkg, t);

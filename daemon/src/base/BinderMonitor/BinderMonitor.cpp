@@ -16,6 +16,7 @@
 
 #include "BinderMonitor.hpp"
 #include "BinderNDK.hpp"
+#include "EncoreBridge.hpp"
 #include "Encore.hpp"
 #include "EncoreLog.hpp"
 #include <ShellUtility.hpp>
@@ -26,8 +27,6 @@
 #include <string>
 #include <unordered_map>
 #include <unistd.h>
-#include <sys/socket.h>
-#include <sys/un.h>
 #include <thread>
 #include <atomic>
 #include <chrono>
@@ -110,93 +109,31 @@ static BinderMonitorState gState;
 // Runtime transaction code resolver
 // =============================================================================
 
-static constexpr char kResolverSocketName[] = "encore_binder_resolver";
-
-static bool sendResolverRequest(int socketFd, const std::string &request) {
-    size_t sent = 0;
-    while (sent < request.size()) {
-        ssize_t result = send(socketFd, request.data() + sent, request.size() - sent, MSG_NOSIGNAL);
-        if (result < 0 && errno == EINTR) continue;
-        if (result <= 0) return false;
-        sent += static_cast<size_t>(result);
-    }
-    return true;
-}
-
-static bool readResolverReply(int socketFd, std::string *reply) {
-    reply->clear();
-    char character;
-    while (true) {
-        ssize_t received = recv(socketFd, &character, sizeof(character), 0);
-        if (received < 0 && errno == EINTR) continue;
-        if (received <= 0) return false;
-        if (character == '\n') return true;
-        reply->push_back(character);
-    }
-}
-
+/**
+ * Asks the bridge inside SystemUI to read each TRANSACTION_* constant from the framework.
+ * Queries that fail are logged by the bridge and simply left out of the result.
+ */
 static std::unordered_map<std::string, uint32_t> runResolver() {
     std::unordered_map<std::string, uint32_t> result;
 
-    sockaddr_un address{};
-    address.sun_family = AF_UNIX;
-    address.sun_path[0] = '\0';
-    std::memcpy(address.sun_path + 1, kResolverSocketName, sizeof(kResolverSocketName) - 1);
-    const socklen_t addressLength = static_cast<socklen_t>(
-            offsetof(sockaddr_un, sun_path) + 1 + sizeof(kResolverSocketName) - 1);
-
-    int socketFd = -1;
-    int connectError = 0;
-    for (int attempt = 0; attempt < 20; ++attempt) {
-        socketFd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-        if (socketFd < 0) {
-            connectError = errno;
-            break;
-        }
-        if (connect(socketFd, reinterpret_cast<sockaddr *>(&address), addressLength) == 0) {
-            break;
-        }
-        connectError = errno;
-        close(socketFd);
-        socketFd = -1;
-        if (connectError != ENOENT && connectError != ECONNREFUSED && connectError != EINTR) break;
-        std::this_thread::sleep_for(std::chrono::milliseconds(250));
-    }
-    if (socketFd < 0) {
-        LOGE_TAG("BinderMonitor", "Failed to connect to Zygisk resolver: {}", strerror(connectError));
-        return result;
-    }
+    auto &bridge = EncoreBridge::get();
+    if (!bridge.waitUntilReady(std::chrono::seconds(5))) return result;
 
     for (const auto &[code, query] : kResolverQueries) {
-        const std::string request = std::string(query.query) + "\n";
-        if (!sendResolverRequest(socketFd, request)) {
-            LOGE_TAG("BinderMonitor", "Failed to send resolver query: {}", query.query);
-            break;
-        }
-
-        std::string reply;
-        if (!readResolverReply(socketFd, &reply)) {
-            LOGE_TAG("BinderMonitor", "Failed to read resolver reply: {}", query.query);
-            break;
-        }
-        if (reply.rfind("ERROR ", 0) == 0) {
-            LOGW_TAG("BinderMonitor", "Resolver failed for {}: {}", query.query, reply);
-            continue;
-        }
+        auto reply = bridge.call("RESOLVE", query.query);
+        if (!reply) continue;
 
         try {
             size_t parsed = 0;
-            unsigned long value = std::stoul(reply, &parsed);
-            if (parsed != reply.size() || value > UINT32_MAX) {
+            unsigned long value = std::stoul(*reply, &parsed);
+            if (parsed != reply->size() || value > UINT32_MAX) {
                 throw std::out_of_range("invalid transaction code");
             }
             result[query.query] = static_cast<uint32_t>(value);
         } catch (...) {
-            LOGW_TAG("BinderMonitor", "Invalid resolver reply for {}: {}", query.query, reply);
+            LOGW_TAG("BinderMonitor", "Invalid resolver reply for {}: {}", query.query, *reply);
         }
     }
-
-    close(socketFd);
     return result;
 }
 

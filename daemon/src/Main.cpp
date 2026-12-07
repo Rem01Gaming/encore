@@ -28,14 +28,13 @@
 #include <fstream>
 #include <string>
 #include <filesystem>
-#include <sys/socket.h>
-#include <sys/un.h>
 
 #include "DeviceMitigationStore.hpp"
 #include "EncoreConfigStore.hpp"
 #include "InotifyHandler.hpp"
 #include "Profiler.hpp"
 #include "BinderMonitor.hpp"
+#include "EncoreBridge.hpp"
 
 #include <Encore.hpp>
 #include <EncoreLog.hpp>
@@ -118,38 +117,7 @@ static void clear_dnd_if_needed(DaemonState &state) {
 }
 
 static void show_boost_toast(const std::string &package_name) {
-    constexpr char socket_name[] = "encore_toast_bridge";
-    int socket_fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
-    if (socket_fd < 0) {
-        LOGW("Failed to create toast socket: {}", strerror(errno));
-        return;
-    }
-
-    sockaddr_un address{};
-    address.sun_family = AF_UNIX;
-    address.sun_path[0] = '\0';
-    std::memcpy(address.sun_path + 1, socket_name, sizeof(socket_name) - 1);
-    const socklen_t address_length = static_cast<socklen_t>(
-            offsetof(sockaddr_un, sun_path) + 1 + sizeof(socket_name) - 1);
-
-    if (connect(socket_fd, reinterpret_cast<sockaddr *>(&address), address_length) != 0) {
-        LOGW("Failed to connect to toast bridge: {}", strerror(errno));
-        close(socket_fd);
-        return;
-    }
-
-    const std::string command = "TOAST::SHORT::Boosting " + package_name + "\n";
-    size_t sent = 0;
-    while (sent < command.size()) {
-        ssize_t result = send(socket_fd, command.data() + sent, command.size() - sent, MSG_NOSIGNAL);
-        if (result < 0 && errno == EINTR) continue;
-        if (result <= 0) {
-            LOGW("Failed to send toast command: {}", strerror(errno));
-            break;
-        }
-        sent += static_cast<size_t>(result);
-    }
-    close(socket_fd);
+    EncoreBridge::get().call("TOAST", "SHORT Boosting " + package_name);
 }
 
 [[nodiscard]] static bool apply_game_profile(DaemonState &state) {

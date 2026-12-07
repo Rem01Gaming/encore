@@ -31,7 +31,7 @@ android {
 }
 
 zygisk {
-    packages("android", "com.android.systemui")
+    packages("com.android.systemui")
 
     // To make zygote loader happy
     id = "encore"

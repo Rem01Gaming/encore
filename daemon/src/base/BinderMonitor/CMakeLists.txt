@@ -1,1 +1,1 @@
-encore_add_library(BinderMonitor BinderNDK spdlog)
+encore_add_library(BinderMonitor BinderNDK EncoreBridge spdlog)

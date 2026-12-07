@@ -36,7 +36,8 @@ target_link_libraries(libencored.so PRIVATE
     EncoreUtility
     DeviceInfo
     BinderNDK
-    BinderMonitor)
+    BinderMonitor
+    EncoreBridge)
 
 target_compile_options(libencored.so PRIVATE -flto)
 target_link_options(libencored.so PRIVATE -flto)
