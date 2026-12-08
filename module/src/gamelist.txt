@@ -1,7 +1,3 @@
-adventure.rpg.anime.game.vng.ys6
-age.of.civilizations2.jakowski.lukasz
-air.com.ubisoft.brawl.halla.platform.fighting.action.pvp
-brownmonster.app.game.rushrally3
 com.AlfaBravo.Combat
 com.CarXTech.highWay
 com.CarXTech.street
@@ -13,6 +9,7 @@ com.FosFenes.Sonolus
 com.GameCoaster.ProtectDungeon
 com.HoYoverse.Nap
 com.HoYoverse.hkrpgoversea
+com.HoYoverse.Planet
 com.LanPiaoPiao.PlantsVsZombiesRH
 com.Nekootan.kfkjos.google
 com.MOBGames.PoppyMobileChap1
@@ -218,6 +215,7 @@ com.miHoYo.enterprise.NGHSoD
 com.miHoYo.hkrpg
 com.miHoYo.ys
 com.miHoYo.zenless
+com.miHoYo.tot.glb
 com.minidragon.idlefantasy
 com.miniworldgame.creata.vn
 com.miraclegames.farlight84
@@ -286,6 +284,7 @@ com.netease.yyslscn
 com.netflix.NGP.GTAIIIDefinitiveEdition
 com.netflix.NGP.GTASanAndreasDefinitiveEdition
 com.netflix.NGP.GTAViceCityDefinitiveEdition
+com.netmarble.monster2
 com.netmarble.skiagb
 com.netmarble.sololv
 com.netmarble.tog
@@ -373,6 +372,7 @@ com.squareenix.lis
 com.starform.metalstorm
 com.stove.epic7.google
 com.studiobside.CounterSide
+com.studiobside.starMain
 com.studiowildcard.wardrumstudios.ark
 com.studiowildcard.wardrumstudios.ark.ncr
 com.sugarfun.gp.sea.lzgwy
@@ -445,6 +445,7 @@ com.winlator
 com.winlator.cmod
 com.ludashi.benchmark
 com.wondergames.warpath.gp
+com.xd.etheria.gp.glb
 com.xd.TLglobal
 com.xd.dxlzz.taptap
 com.xd.muffin.gp.global
