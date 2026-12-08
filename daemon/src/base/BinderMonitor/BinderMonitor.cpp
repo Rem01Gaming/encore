@@ -109,15 +109,15 @@ static BinderMonitorState gState;
 // Runtime transaction code resolver
 // =============================================================================
 
-/**
- * Asks the bridge inside SystemUI to read each TRANSACTION_* constant from the framework.
- * Queries that fail are logged by the bridge and simply left out of the result.
- */
 static std::unordered_map<std::string, uint32_t> runResolver() {
     std::unordered_map<std::string, uint32_t> result;
 
     auto &bridge = EncoreBridge::get();
-    if (!bridge.waitUntilReady(std::chrono::seconds(5))) return result;
+    LOGI_TAG("BinderMonitor", "Waiting for the SystemUI bridge...");
+    if (!bridge.waitUntilReady(std::chrono::seconds(60))) {
+        LOGE_TAG("BinderMonitor", "SystemUI bridge not available, does Zygisk loaded?");
+        return result;
+    }
 
     for (const auto &[code, query] : kResolverQueries) {
         auto reply = bridge.call("RESOLVE", query.query);
@@ -383,6 +383,7 @@ bool BinderMonitor::initialize() {
 
     LOGI_TAG("BinderMonitor", "Resolving transaction codes...");
     auto codes = runResolver();
+    bool missingRequired = false;
     for (const auto &[code, q] : kResolverQueries) {
         auto it = codes.find(q.query);
         if (it != codes.end()) {
@@ -391,9 +392,10 @@ bool BinderMonitor::initialize() {
         if (q.isRequired && gState.txCodes[code] == 0 &&
             !(gState.isMiui && code == TxCode::IsPowerSaveMode)) {
             LOGE_TAG("BinderMonitor", "Failed to resolve required transaction code: {}", q.query);
-            return false;
+            missingRequired = true;
         }
     }
+    if (missingRequired) return false;
 
     if (gState.getCode(TxCode::OnProcessStarted) == 0) {
         LOGW_TAG("BinderMonitor", "TRANSACTION_onProcessStarted not resolved, onProcessStarted callback disabled");
