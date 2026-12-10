@@ -38,12 +38,12 @@ public:
     bool load_from_json(const std::string &filename);
 
     /**
-     * @brief Populates game list from base file and saves as JSON
+     * @brief Scans installed apps under /data/app, detects games from their
+     *        AndroidManifest.xml (appCategory=game / isGame=true) and saves as JSON
      * @param gamelist Output JSON file path
-     * @param baselist Input base file path
      * @return True if successful, false otherwise
      */
-    static bool populate_from_base(const std::string &gamelist, const std::string &baselist);
+    static bool populate_from_installed(const std::string &gamelist);
 
     /**
      * @brief Updates the game registry with new game list data

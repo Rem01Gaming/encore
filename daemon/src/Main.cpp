@@ -383,10 +383,10 @@ int cmd_version() {
     return EXIT_SUCCESS;
 }
 
-int cmd_setup_gamelist(const std::string& base_file_path) {
-    bool success = GameRegistry::populate_from_base(ENCORE_GAMELIST, base_file_path);
+int cmd_setup_gamelist() {
+    bool success = GameRegistry::populate_from_installed(ENCORE_GAMELIST);
     if (!success) {
-        std::cerr << "\033[31mERROR:\033[0m Failed to setup gamelist from " << base_file_path << std::endl;
+        std::cerr << "\033[31mERROR:\033[0m Failed to setup gamelist from installed apps" << std::endl;
         return EXIT_FAILURE;
     }
     return EXIT_SUCCESS;
@@ -417,7 +417,7 @@ void print_usage(const std::string & program_name) {
     std::cout << "Usage: " << program_name << " <COMMAND> [OPTIONS]\n\n";
     std::cout << "Commands:\n";
     std::cout << "  daemon               Start Encore Tweaks daemon\n";
-    std::cout << "  setup_gamelist       Setup initial gamelist from base file\n";
+    std::cout << "  setup_gamelist       Setup initial gamelist from installed games\n";
     std::cout << "  check_gamelist       Validate gamelist file\n";
     std::cout << "  version              Show version information\n";
     std::cout << "\nGlobal Options:\n";
@@ -432,10 +432,8 @@ void print_daemon_help(const std::string & program_name) {
 }
 
 void print_setup_gamelist_help(const std::string & program_name) {
-    std::cout << "Usage: " << program_name << " setup_gamelist <base_file_path>\n\n";
-    std::cout << "Setup initial gamelist from a base file.\n\n";
-    std::cout << "Arguments:\n";
-    std::cout << "  <base_file_path>     Path to the base gamelist JSON file\n";
+    std::cout << "Usage: " << program_name << " setup_gamelist\n\n";
+    std::cout << "Detect installed games from app manifests and generate the gamelist.\n";
 }
 
 void print_check_gamelist_help(const std::string & program_name) {
@@ -490,13 +488,7 @@ int main(int argc, char *argv[]) {
             return EXIT_SUCCESS;
         }
 
-        if (argc != 3) {
-            std::cerr << "\033[31mERROR:\033[0m Invalid arguments.\n";
-            print_setup_gamelist_help(program_name);
-            return EXIT_FAILURE;
-        }
-
-        return cmd_setup_gamelist(argv[2]);
+        return cmd_setup_gamelist();
     }
 
     if (cmd == "check_gamelist") {

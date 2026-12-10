@@ -127,11 +127,9 @@ recognize_soc() {
 }
 
 generate_gamelist() {
-  extract "$ZIPFILE" 'gamelist.txt' "$MODULE_CONFIG"
-  "$MODPATH/bin/encored" setup_gamelist "$MODULE_CONFIG/gamelist.txt"
+  "$MODPATH/bin/encored" setup_gamelist
   exit_code=$?
 
-  rm -f "$MODULE_CONFIG/gamelist.txt"
   [ $exit_code -gt 0 ] && abort_gamelist_error
 }
 
