@@ -45,6 +45,7 @@ com.ZeroCastleGameStudio.StrikeBusterPrototype
 com.actgames.bbee
 com.activision.callofduty.shooter
 com.activision.callofduty.warzone
+com.adhoc.dispatch
 com.albiononline
 com.aihasto.miside.android
 com.aligames.kuang.kybc
@@ -90,6 +91,7 @@ com.chucklefish.stardewvalley
 com.citra.emu
 com.cnvcs.xiangqi
 com.com2us.starseedgl.android.google.global.normal
+com.com2us.starseedjp.android.google.jp.normal
 com.companyname.AM2RWrapper
 com.criticalforceentertainment.criticalops
 com.crunchyroll.princessconnectredive
@@ -241,6 +243,7 @@ com.netease.AVALON
 com.netease.EVE
 com.netease.aceracer
 com.netease.allstar
+com.netease.anantana
 com.netease.dfjs
 com.netease.dunkcd
 com.netease.dwrg
