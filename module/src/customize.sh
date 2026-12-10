@@ -168,30 +168,6 @@ extract "$ZIPFILE" "libs/$ARCH_TMP/encored" "$TMPDIR"
 cp "$TMPDIR"/libs/"$ARCH_TMP"/* "$MODPATH/bin"
 rm -rf "$TMPDIR/libs"
 
-extract "$ZIPFILE" "zygisk/$ARCH_TMP.so" "$MODPATH"
-unzip -o "$ZIPFILE" "classes*.dex" "packages/*" -d "$MODPATH" -x "*.sha256" >&2
-
-# Skip mountify
-touch "$MODPATH/skip_mountify"
-
-if [ "$KSU" = "true" ] || [ "$APATCH" = "true" ]; then
-  ui_print "- KSU/AP Detected, skipping module mount (skip_mount)"
-	rm "$MODPATH/action.sh"
-	touch "$MODPATH/skip_mount"
-
-	# symlink ourselves on $PATH
-	manager_paths="/data/adb/ap/bin /data/adb/ksu/bin"
-	BIN_PATH="/data/adb/modules/encore/bin"
-	for dir in $manager_paths; do
-		[ -d "$dir" ] && {
-			ui_print "- Creating symlink in $dir"
-			ln -sf "$BIN_PATH/encored" "$dir/encored"
-			ln -sf "$BIN_PATH/encore_profiler" "$dir/encore_profiler"
-			ln -sf "$BIN_PATH/encore_utility" "$dir/encore_utility"
-		}
-	done
-fi
-
 # Extract webroot
 ui_print "- Extracting webroot"
 unzip -o "$ZIPFILE" "webroot/*" -d "$MODPATH" -x "*.sha256" >&2
@@ -199,6 +175,23 @@ unzip -o "$ZIPFILE" "webroot/*" -d "$MODPATH" -x "*.sha256" >&2
 # Mitigate root detection for old versions, DO NOT REMOVE!
 [ -d /data/encore ] && rm -rf /data/encore
 [ -f /data/local/tmp/encore_logo.png ] && rm -f /data/local/tmp/encore_logo.png
+
+if [ "$KSU" = "true" ] || [ "$APATCH" = "true" ]; then
+	rm "$MODPATH/action.sh"
+
+	# cleanup old symlink on $PATH
+	manager_paths="/data/adb/ap/bin /data/adb/ksu/bin"
+	for dir in $manager_paths; do
+		[ -d "$dir" ] && {
+			[ -f "$dir/encored" ] && rm "$dir/encored"
+			[ -f "$dir/encore_profiler" ] && rm "$dir/encore_profiler"
+			[ -f "$dir/encore_utility" ] && rm "$dir/encore_utility"
+		}
+	done
+fi
+
+extract "$ZIPFILE" "zygisk/$ARCH_TMP.so" "$MODPATH"
+unzip -o "$ZIPFILE" "classes*.dex" "packages/*" -d "$MODPATH" -x "*.sha256" >&2
 
 # Set configs
 ui_print "- Encore Tweaks configuration setup"
