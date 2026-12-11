@@ -35,6 +35,8 @@ public final class EncoreBridge {
 
     private static final String TAG = "EncoreTweaks";
     private static final String SOCKET_NAME = "encore_bridge";
+    private static final long INITIAL_RETRY_DELAY_MS = 100;
+    private static final long MAX_RETRY_DELAY_MS = 2000;
 
     public interface Command {
         String run(String args) throws Exception;
@@ -59,22 +61,37 @@ public final class EncoreBridge {
     }
 
     private void listen() {
-        try (LocalServerSocket server = new LocalServerSocket(SOCKET_NAME)) {
-            Log.i(TAG, "bridge listening with " + commands.size() + " commands");
-            while (true) {
-                LocalSocket client = server.accept();
-                if (!isTrustedPeer(client)) {
-                    Log.w(TAG, "rejected connection from untrusted uid");
-                    closeQuietly(client);
-                    continue;
-                }
+        // Android can briefly run two com.android.systemui processes at boot (one is
+        // dropped by ActivityManager shortly after), and Zygisk injects both. The stale
+        // one may win the bind race, so keep retrying until the name is free.
+        long delayMs = INITIAL_RETRY_DELAY_MS;
+        while (true) {
+            try (LocalServerSocket server = new LocalServerSocket(SOCKET_NAME)) {
+                Log.i(TAG, "bridge listening with " + commands.size() + " commands");
+                delayMs = INITIAL_RETRY_DELAY_MS;
+                while (true) {
+                    LocalSocket client = server.accept();
+                    if (!isTrustedPeer(client)) {
+                        Log.w(TAG, "rejected connection from untrusted uid");
+                        closeQuietly(client);
+                        continue;
+                    }
 
-                Thread worker = new Thread(() -> serve(client), "EncoreBridge-Client");
-                worker.setDaemon(true);
-                worker.start();
+                    Thread worker = new Thread(() -> serve(client), "EncoreBridge-Client");
+                    worker.setDaemon(true);
+                    worker.start();
+                }
+            } catch (IOException e) {
+                Log.w(TAG, "bridge listener failed, retrying in " + delayMs + "ms", e);
             }
-        } catch (IOException e) {
-            Log.e(TAG, "bridge listener died", e);
+
+            try {
+                Thread.sleep(delayMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+            delayMs = Math.min(delayMs * 2, MAX_RETRY_DELAY_MS);
         }
     }
 
