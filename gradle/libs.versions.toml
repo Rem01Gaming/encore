@@ -1,9 +1,9 @@
 [versions]
 #noinspection GradleDependency,AndroidGradlePluginVersion
 agp = "9.3.2"
-zygoteloader = "2a2160f"
+zygoteloader = "7bd72165bc"
 
 [plugins]
 agp-app = { id = "com.android.application", version.ref = "agp" }
 agp-lib = { id = "com.android.library", version.ref = "agp" }
-zygoteloader = { id = "com.github.aerath-stuff.ZygoteLoader", version.ref = "zygoteloader" }
+zygoteloader = { id = "com.github.Rem01Gaming.ZygoteLoader", version.ref = "zygoteloader" }
