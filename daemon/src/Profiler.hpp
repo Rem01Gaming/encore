@@ -14,12 +14,21 @@
 * limitations under the License.
 */
 
+#pragma once
+
+#include <Profile.hpp>
+
 /**
  * @brief Sets all environment variables for the profiler
  */
 void set_profiler_env_vars();
 
+/**
+ * @brief Runs the one-time common tweaks at daemon startup.
+ */
 void run_perfcommon(void);
-void apply_performance_profile(bool lite_mode, std::string game_pkg, pid_t game_pid, uid_t game_uid);
-void apply_balance_profile();
-void apply_powersave_profile();
+
+/**
+ * @brief Applies performance profile
+ */
+void apply_profile(const Profile &profile);

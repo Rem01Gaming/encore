@@ -83,6 +83,17 @@ bool GameRegistry::load_from_json(const std::string &filename) {
             continue;
         }
 
+        // Missing or invalid preset falls back to performance, which is what entries
+        // written before presets existed (lite_mode/enable_dnd only) always meant.
+        game.preset = Preset::Performance;
+        if (game_obj.HasMember("preset")) {
+            if (!game_obj["preset"].IsString() ||
+                !preset_from_string(game_obj["preset"].GetString(), game.preset)) {
+                LOGW_TAG("GameRegistry", "Invalid preset for {}, using performance", game.package_name);
+                game.preset = Preset::Performance;
+            }
+        }
+
         if (game_obj.HasMember("lite_mode") && game_obj["lite_mode"].IsBool()) {
             game.lite_mode = game_obj["lite_mode"].GetBool();
         } else {
@@ -126,6 +137,7 @@ bool GameRegistry::populate_from_base(const std::string &gamelist, const std::st
         if (IsAppInstalled(package_name)) {
             EncoreGameList game;
             game.package_name = std::move(package_name);
+            game.preset = Preset::Performance;
             game.lite_mode = false;
             game.enable_dnd = false;
             game_list.push_back(std::move(game));
@@ -140,6 +152,7 @@ bool GameRegistry::populate_from_base(const std::string &gamelist, const std::st
 
     for (const auto &game: game_list) {
         rapidjson::Value game_obj(rapidjson::kObjectType);
+        game_obj.AddMember("preset", rapidjson::StringRef(preset_to_string(game.preset)), allocator);
         game_obj.AddMember("lite_mode", game.lite_mode, allocator);
         game_obj.AddMember("enable_dnd", game.enable_dnd, allocator);
 
@@ -185,7 +198,7 @@ void GameRegistry::update_gamelist(const std::vector <EncoreGameList> &new_list)
     LOGI_TAG("GameRegistry", "Updated registry with {} games", game_packages_.size());
 }
 
-const EncoreGameList *GameRegistry::find_game_ptr(const std::string &package_name) const {
+std::optional <EncoreGameList> GameRegistry::find_game(const std::string &package_name) const {
     std::lock_guard <std::mutex> lock(mutex_);
 
     auto it = std::lower_bound(game_packages_.begin(), game_packages_.end(), package_name,
@@ -194,19 +207,14 @@ const EncoreGameList *GameRegistry::find_game_ptr(const std::string &package_nam
                                });
 
     if (it != game_packages_.end() && it->package_name == package_name) {
-        return &(*it);
+        return *it; // copied while the lock is held, safe against concurrent reloads
     }
 
-    return nullptr;
-}
-
-std::optional <EncoreGameList> GameRegistry::find_game(const std::string &package_name) const {
-    const EncoreGameList *game = find_game_ptr(package_name);
-    return game ? std::make_optional(*game) : std::nullopt;
+    return std::nullopt;
 }
 
 bool GameRegistry::is_game_registered(const std::string &package_name) const {
-    return find_game_ptr(package_name) != nullptr;
+    return find_game(package_name).has_value();
 }
 
 size_t GameRegistry::size() const {

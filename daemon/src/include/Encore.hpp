@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 #define NOTIFY_TITLE "Encore Tweaks"
@@ -24,29 +25,47 @@
 #define CONFIG_DIR "/data/adb/.config/encore"
 #define MODPATH "/data/adb/modules/encore"
 
-#define LOCK_FILE CONFIG_DIR "/.lock"
-#define JAVA_LOCK_FILE CONFIG_DIR "/java.lock"
 #define LOG_FILE CONFIG_DIR "/encore.log"
 #define PROFILE_MODE CONFIG_DIR "/current_profile"
-#define GAME_INFO CONFIG_DIR "/gameinfo"
 #define CONFIG_FILE CONFIG_DIR "/config.json"
 #define DEVICE_MITIGATION_FILE CONFIG_DIR "/device_mitigation.json"
 #define DEFAULT_CPU_GOV CONFIG_DIR "/default_cpu_gov"
 #define ENCORE_GAMELIST CONFIG_DIR "/gamelist.json"
-#define SYSTEM_STATUS_FILE CONFIG_DIR "/system_status"
 
 #define MODULE_PROP MODPATH "/module.prop"
 #define MODULE_UPDATE MODPATH "/update"
 
-enum EncoreProfileMode : char {
-    PERFCOMMON,
-    PERFORMANCE_PROFILE,
-    BALANCE_PROFILE,
-    POWERSAVE_PROFILE
+/**
+ * @brief Per-app performance preset.
+ */
+enum class Preset : uint8_t {
+    Powersave,
+    Balance,
+    Performance,
 };
 
+inline const char *preset_to_string(Preset p) {
+    switch (p) {
+        case Preset::Powersave: return "powersave";
+        case Preset::Balance: return "balance";
+        case Preset::Performance: return "performance";
+    }
+    return "performance";
+}
+
+/** @return true and sets @p out if @p s names a preset. */
+inline bool preset_from_string(const std::string &s, Preset &out) {
+    if (s == "powersave") out = Preset::Powersave;
+    else if (s == "balance") out = Preset::Balance;
+    else if (s == "performance") out = Preset::Performance;
+    else return false;
+    return true;
+}
+
+/** @brief Gamelist entry */
 struct EncoreGameList {
     std::string package_name;
-    bool lite_mode;
-    bool enable_dnd;
+    Preset preset = Preset::Performance;
+    bool lite_mode = false;
+    bool enable_dnd = false;
 };

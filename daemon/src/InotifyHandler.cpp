@@ -17,6 +17,7 @@
 #include "InotifyHandler.hpp"
 #include "DeviceMitigationStore.hpp"
 #include "EncoreConfigStore.hpp"
+#include "ProfileController.hpp"
 
 #include <Encore.hpp>
 #include <EncoreLog.hpp>
@@ -38,7 +39,9 @@ void on_json_modified(const struct inotify_event *event, const std::string &path
 
     auto OnGamelistModified = [&](const std::string &path) -> void {
         LOGD_TAG("InotifyHandler", "Callback OnGamelistModified reached");
-        game_registry.load_from_json(path);
+        if (game_registry.load_from_json(path)) {
+            g_controller.reevaluate();
+        }
     };
 
     auto OnDeviceMitigationModified = [&](const std::string &path) -> void {
@@ -57,6 +60,8 @@ void on_json_modified(const struct inotify_event *event, const std::string &path
         // Apply new log level
         auto prefs = config_store.get_preferences();
         EncoreLog::set_log_level(prefs.log_level);
+
+        g_controller.reevaluate();
     };
 
     auto OnModuleUpdateCreated = [&]() -> void {

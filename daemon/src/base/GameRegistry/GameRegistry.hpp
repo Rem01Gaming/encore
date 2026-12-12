@@ -53,17 +53,12 @@ public:
 
     /**
      * @brief Finds a game by package name
+     * @note Returns a copy on purpose: the registry can be reloaded from another thread at any time,
+     *       so handing out pointers into it is unsafe.
      * @param package_name The package name to search for
      * @return Optional containing the game if found, empty if not found
      */
     std::optional <EncoreGameList> find_game(const std::string &package_name) const;
-
-    /**
-     * @brief Finds a game by package name (pointer version for performance)
-     * @param package_name The package name to search for
-     * @return Pointer to the game if found, nullptr if not found
-     */
-    const EncoreGameList *find_game_ptr(const std::string &package_name) const;
 
     /**
      * @brief Checks if a package is registered as a game

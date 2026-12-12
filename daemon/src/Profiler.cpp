@@ -46,7 +46,6 @@ void set_profiler_env_vars() {
         }
     }
 
-    // Use cached mitigation items instead of re-evaluating rules
     auto mitigation_items = device_mitigation_store.get_cached_mitigation_items(prefs.use_device_mitigation);
 
     // Set environment variable for mitigation items
@@ -68,8 +67,7 @@ void set_profiler_env_vars() {
 }
 
 void run_perfcommon(void) {
-    write2file(GAME_INFO, "NULL 0 0\n");
-    write2file(PROFILE_MODE, static_cast<int>(PERFCOMMON), "\n");
+    write2file(PROFILE_MODE, 0, "\n"); // 0 = initializing
 
     if (config_store.get_preferences().disable_tweaks) {
         LOGI_TAG("Profiler", "Tweaks are disabled in config, skipping perfcommon");
@@ -83,58 +81,24 @@ void run_perfcommon(void) {
     }
 }
 
-void apply_performance_profile(bool lite_mode, std::string game_pkg, pid_t game_pid, uid_t game_uid) {
-    write2file(GAME_INFO, game_pkg, " ", game_pid, " ", game_uid, "\n");
-    write2file(PROFILE_MODE, static_cast<int>(PERFORMANCE_PROFILE), "\n");
+void apply_profile(const Profile &profile) {
+    write2file(PROFILE_MODE, static_cast<int>(profile.mode), "\n");
 
-    if (config_store.get_preferences().disable_tweaks) {
-        LOGI_TAG("Profiler", "Tweaks are disabled in config, skipping performance profile");
+    if (!profile.tweaks_enabled) {
+        LOGI_TAG("Profiler", "Tweaks are disabled in config, skipping profile {}", static_cast<int>(profile.mode));
         return;
+    }
+
+    const char *arg = "balance";
+    switch (profile.mode) {
+        case Mode::Performance: arg = profile.lite ? "performance_lite" : "performance"; break;
+        case Mode::Balance: arg = "balance"; break;
+        case Mode::Powersave: arg = "powersave"; break;
     }
 
     set_profiler_env_vars();
 
-    if (lite_mode) {
-        LOGD("Lite mode is enabled");
-        if (systemv("%s/bin/encore_profiler performance_lite", MODPATH) != 0) {
-            LOGE("Unable to execute profiler changes to performance_lite");
-        }
-        return;
-    }
-
-    if (systemv("%s/bin/encore_profiler performance", MODPATH) != 0) {
-        LOGE("Unable to execute profiler changes to performance");
-    }
-}
-
-void apply_balance_profile() {
-    write2file(GAME_INFO, "NULL 0 0\n");
-    write2file(PROFILE_MODE, static_cast<int>(BALANCE_PROFILE), "\n");
-
-    if (config_store.get_preferences().disable_tweaks) {
-        LOGI_TAG("Profiler", "Tweaks are disabled in config, skipping balance profile");
-        return;
-    }
-
-    set_profiler_env_vars();
-
-    if (systemv("%s/bin/encore_profiler balance", MODPATH) != 0) {
-        LOGE("Unable to execute profiler changes to balance");
-    }
-}
-
-void apply_powersave_profile() {
-    write2file(GAME_INFO, "NULL 0 0\n");
-    write2file(PROFILE_MODE, static_cast<int>(POWERSAVE_PROFILE), "\n");
-
-    if (config_store.get_preferences().disable_tweaks) {
-        LOGI_TAG("Profiler", "Tweaks are disabled in config, skipping powersave profile");
-        return;
-    }
-
-    set_profiler_env_vars();
-
-    if (systemv("%s/bin/encore_profiler powersave", MODPATH) != 0) {
-        LOGE("Unable to execute profiler changes to powersave");
+    if (systemv("%s/bin/encore_profiler %s", MODPATH, arg) != 0) {
+        LOGE_TAG("Profiler", "Unable to execute profiler changes to {}", arg);
     }
 }

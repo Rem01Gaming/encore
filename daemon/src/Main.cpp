@@ -33,6 +33,7 @@
 #include "EncoreConfigStore.hpp"
 #include "InotifyHandler.hpp"
 #include "Profiler.hpp"
+#include "ProfileController.hpp"
 #include "BinderMonitor.hpp"
 #include "EncoreBridge.hpp"
 
@@ -52,21 +53,6 @@ namespace fs = std::filesystem;
 
 GameRegistry game_registry;
 
-struct DaemonState {
-    EncoreProfileMode cur_mode = PERFCOMMON;
-    std::string active_package;
-    pid_t active_game_pid = 0;
-    uid_t active_game_uid = 0;
-    pid_t last_applied_pid = 0;
-
-    bool screen_awake = true;
-    bool battery_saver_state = false;
-    bool game_requested_dnd = false;
-    bool prev_dnd_state = false;
-};
-
-DaemonState g_state;
-std::mutex g_state_mtx;
 std::atomic<bool> daemon_stop_requested{false};
 
 // ---------------------------------------------------------------------------
@@ -109,89 +95,6 @@ static std::string remove_null_char(std::string raw) {
     return raw;
 }
 
-static void clear_dnd_if_needed(DaemonState &state) {
-    if (state.game_requested_dnd) {
-        set_do_not_disturb(state.prev_dnd_state);
-        state.game_requested_dnd = false;
-    }
-}
-
-static void show_boost_toast(const std::string &package_name) {
-    EncoreBridge::get().call("TOAST", "SHORT Boosting " + package_name);
-}
-
-[[nodiscard]] static bool apply_game_profile(DaemonState &state) {
-    auto *active_game = game_registry.find_game_ptr(state.active_package);
-    if (!active_game) {
-        LOGI("Game {} is no longer listed in registry", state.active_package);
-        state.active_package.clear();
-        state.active_game_pid = 0;
-        state.active_game_uid = 0;
-        state.last_applied_pid = 0;
-        return false;
-    }
-
-    if (kill(state.active_game_pid, 0) != 0) {
-        LOGW("Game {} (PID: {}) exited while applying profile, aborting session",
-             state.active_package, state.active_game_pid);
-        state.active_package.clear();
-        state.active_game_pid = 0;
-        state.active_game_uid = 0;
-        state.last_applied_pid = 0;
-        return false;
-    }
-
-    state.cur_mode = PERFORMANCE_PROFILE;
-    LOGI("Applying performance profile for {} (PID: {})", state.active_package, state.active_game_pid);
-
-    const bool lite_mode = active_game->lite_mode || config_store.get_preferences().enforce_lite_mode;
-    apply_performance_profile(lite_mode, state.active_package, state.active_game_pid, state.active_game_uid);
-
-    if (active_game->enable_dnd) {
-        state.game_requested_dnd = true;
-        set_do_not_disturb(true);
-    } else {
-        state.game_requested_dnd = false;
-        set_do_not_disturb(state.prev_dnd_state);
-    }
-    return true;
-}
-
-static void evaluate_and_apply_profile(DaemonState &state) {
-    // Track user's DND preference while we are not overriding it
-    if (!state.game_requested_dnd) {
-        state.prev_dnd_state = (BinderMonitor::get().getZenMode() != 0);
-    }
-
-    if (state.active_game_pid != 0 && state.screen_awake) {
-        // Only skip if we are already in performance mode AND it's for the exact same game PID
-        if (state.cur_mode == PERFORMANCE_PROFILE && state.last_applied_pid == state.active_game_pid) return;
-        if (apply_game_profile(state)) {
-            state.last_applied_pid = state.active_game_pid;
-            return;
-        }
-    }
-
-    if (state.battery_saver_state) {
-        if (state.cur_mode == POWERSAVE_PROFILE) return;
-        state.cur_mode = POWERSAVE_PROFILE;
-        state.last_applied_pid = 0;
-        state.active_game_uid = 0;
-        LOGI("Applying powersave profile");
-        apply_powersave_profile();
-        clear_dnd_if_needed(state);
-        return;
-    }
-
-    if (state.cur_mode == BALANCE_PROFILE) return;
-    state.cur_mode = BALANCE_PROFILE;
-    state.last_applied_pid = 0;
-    state.active_game_uid = 0;
-    LOGI("Applying balance profile");
-    apply_balance_profile();
-    clear_dnd_if_needed(state);
-}
-
 // ---------------------------------------------------------------------------
 // Main daemon loop
 // ---------------------------------------------------------------------------
@@ -206,87 +109,27 @@ static void encore_main_daemon() {
         return;
     }
 
-    // Initialize state
-    {
-        std::lock_guard<std::mutex> lk(g_state_mtx);
-        g_state.screen_awake = true;
-        g_state.battery_saver_state = binder.isPowerSave();
-        g_state.prev_dnd_state = (binder.getZenMode() != 0);
-    }
+    g_controller.initialize(binder.isPowerSave());
 
     ProcessObserverCallbacks pocbs;
 
     pocbs.onForegroundActivitiesChanged = [&binder](int32_t pid, int32_t uid, bool foreground) {
-        std::string boosted_package;
-
-        {
-            std::lock_guard<std::mutex> lk(g_state_mtx);
-            LOGT("onForegroundActivitiesChanged: pid={}, uid={}, foreground={}", pid, uid, foreground);
-
-            // Ignore background events to prevent clearing DND or game state.
-            // We can't rely on foreground info on some devices as it can be stale.
-            // DND will remain active as long as the game process is alive.
-            if (!foreground) {
-                return;
-            }
-
-            std::string pkg = remove_null_char(binder.getPackageNameForUid(uid));
-            bool is_game = !pkg.empty() && game_registry.is_game_registered(pkg);
-            if (!is_game) return;
-
-            if (g_state.active_game_pid != pid) {
-                // Switching to a new game (or starting a game)
-                g_state.active_package = pkg;
-                g_state.active_game_pid = pid;
-                g_state.active_game_uid = uid;
-                LOGI("Game {} came to foreground (PID: {})", pkg, pid);
-                evaluate_and_apply_profile(g_state);
-                if (g_state.cur_mode == PERFORMANCE_PROFILE && g_state.last_applied_pid == pid) {
-                    boosted_package = pkg;
-                }
-            }
-        }
-
-        if (!boosted_package.empty()) {
-            show_boost_toast(boosted_package);
-        }
+        // Resolve the package before taking any controller lock, this is a Binder round trip.
+        std::string package;
+        if (foreground) package = remove_null_char(binder.getPackageNameForUid(uid));
+        g_controller.on_foreground_changed(pid, uid, package, foreground);
     };
 
-    pocbs.onProcessDied = [](int32_t pid, int32_t uid) {
-        std::lock_guard<std::mutex> lk(g_state_mtx);
-        LOGT("onProcessDied: pid={}, uid={}", pid, uid);
-
-        if (g_state.active_game_pid == pid) {
-            LOGI("Game {} (PID: {}) exited, resetting profile", g_state.active_package, pid);
-            clear_dnd_if_needed(g_state);
-            g_state.active_package.clear();
-            g_state.active_game_pid = 0;
-            g_state.last_applied_pid = 0;
-            evaluate_and_apply_profile(g_state);
-        }
+    pocbs.onProcessDied = [](int32_t pid, int32_t) {
+        g_controller.on_process_died(pid);
     };
 
     binder.setProcessObserverCallbacks(pocbs);
-
-    binder.setDisplayStateCallback([](bool isInteractive) {
-        std::lock_guard<std::mutex> lk(g_state_mtx);
-        LOGT("DisplayStateCallback: isInteractive={}", isInteractive);
-        g_state.screen_awake = isInteractive;
-        evaluate_and_apply_profile(g_state);
-    });
-
-    binder.setPowerSaveCallback([](bool isPowerSave) {
-        std::lock_guard<std::mutex> lk(g_state_mtx);
-        LOGT("PowerSaveCallback: isPowerSave={}", isPowerSave);
-        g_state.battery_saver_state = isPowerSave;
-        evaluate_and_apply_profile(g_state);
-    });
+    binder.setDisplayStateCallback([](bool interactive) { g_controller.on_screen_changed(interactive); });
+    binder.setPowerSaveCallback([](bool power_save) { g_controller.on_battery_saver_changed(power_save); });
 
     // Initial profile evaluation
-    {
-        std::lock_guard<std::mutex> lk(g_state_mtx);
-        evaluate_and_apply_profile(g_state);
-    }
+    g_controller.reevaluate();
 
     LOGI("Encore Tweaks daemon started");
     set_module_description_status("\xF0\x9F\x98\x8B Tweaks applied successfully");

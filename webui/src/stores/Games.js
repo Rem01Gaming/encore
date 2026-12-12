@@ -64,6 +64,9 @@ export const useGamesStore = defineStore('games', () => {
     }
   }
 
+  const PRESETS = ['powersave', 'balance', 'performance']
+  const normalizePreset = (preset) => (PRESETS.includes(preset) ? preset : 'performance')
+
   async function updateAppConfig(packageName, config) {
     if (!packageName) {
       throw new Error('Package name is required')
@@ -73,6 +76,7 @@ export const useGamesStore = defineStore('games', () => {
 
     if (config) {
       currentConfig[packageName] = {
+        preset: normalizePreset(config.preset),
         lite_mode: !!config.lite_mode,
         enable_dnd: !!config.enable_dnd,
       }
@@ -92,6 +96,7 @@ export const useGamesStore = defineStore('games', () => {
 
     if (enabled) {
       return await updateAppConfig(packageName, {
+        preset: currentConfig.preset,
         lite_mode: currentConfig.lite_mode || false,
         enable_dnd: currentConfig.enable_dnd || false,
       })

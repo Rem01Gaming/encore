@@ -23,6 +23,7 @@ set(ENCORE_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
 add_subdirectory(external)
 add_subdirectory(base)
+add_subdirectory(core)
 
 file(GLOB ENCORED_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 add_executable(libencored.so ${ENCORED_SOURCES})
@@ -33,6 +34,7 @@ target_link_libraries(libencored.so PRIVATE
     spdlog
     InotifyWatcher
     GameRegistry
+    ProfileCore
     EncoreUtility
     DeviceInfo
     BinderNDK
