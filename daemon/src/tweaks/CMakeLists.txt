@@ -1,0 +1,1 @@
+encore_add_library(encore_tweaks DEPS encore_core encore_data encore_platform encore_util)
