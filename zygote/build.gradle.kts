@@ -6,6 +6,8 @@ plugins {
 android {
     namespace = "com.rem01gaming.encore"
 
+    buildFeatures.aidl = true
+
     defaultConfig {
         applicationId = "com.rem01gaming.encore.zygisk"
         versionCode = 1

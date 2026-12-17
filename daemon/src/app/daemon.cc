@@ -24,7 +24,7 @@
 #include <vector>
 
 #include "platform/binder/binder_monitor.h"
-#include "platform/bridge/encore_bridge.h"
+#include "platform/binder/daemon_service.h"
 #include "platform/system/signal_handler.h"
 #include "platform/system/system_util.h"
 #include "util/log.h"
@@ -45,8 +45,13 @@ std::string RemoveNullChar(std::string raw) {
 
 Daemon::Daemon()
     : applier_(config_, mitigations_),
-      delegate_(&applier_, &BinderMonitor::Get(), &EncoreBridge::Get()),
-      controller_(&games_, &config_, &delegate_) {}
+      delegate_(&applier_, &BinderMonitor::Get()),
+      controller_(&games_, &config_, &delegate_) {
+  DaemonService::Get().SetCallbacks(DaemonService::Callbacks{
+      .get_status_json = [this] { return controller_.GetStatusJson(); },
+      .reload_config = [this] { return config_.Reload(); },
+  });
+}
 
 void Daemon::SetModuleDescriptionStatus(const std::string& status) {
   const std::string description =
@@ -93,6 +98,12 @@ bool Daemon::LoadStartupFiles() {
 
 void Daemon::RunMainLoop() {
   applier_.RunPerfCommon();
+
+  if (!DaemonService::Get().Start()) {
+    Fail("Failed to start DaemonService",
+         "Failed to start DaemonService");
+    return;
+  }
 
   BinderMonitor& binder = BinderMonitor::Get();
   if (!binder.Initialize()) {

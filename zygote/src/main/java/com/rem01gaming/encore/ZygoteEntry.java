@@ -38,10 +38,7 @@ public final class ZygoteEntry {
             if (!SYSTEM_UI.equals(pkg)) {
                 Log.w(TAG, "unexpected injection target: " + pkg);
             } else if (SYSTEM_UI.equals(ZygoteLoader.getProcessName())) {
-                new EncoreBridge()
-                        .register("RESOLVE", BinderResolver::resolve)
-                        .register("TOAST", ToastNotification::show)
-                        .start();
+                DaemonCallbackRegistrar.start();
             }
         } catch (Throwable t) {
             Log.e(TAG, "failed to start in " + pkg, t);

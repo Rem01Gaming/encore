@@ -26,6 +26,7 @@
 #include "app/profile_controller.h"
 #include "data/config_store.h"
 #include "data/game_registry.h"
+#include "platform/binder/daemon_service.h"
 #include "tweaks/device_mitigation_store.h"
 #include "tweaks/profile_applier.h"
 

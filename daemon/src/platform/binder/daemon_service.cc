@@ -1,0 +1,320 @@
+/*
+ * Copyright (C) 2024-2026 Rem01Gaming
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "platform/binder/daemon_service.h"
+
+#include <utility>
+
+#include "platform/binder/binder_ndk.h"
+#include "util/log.h"
+
+namespace encore {
+namespace {
+
+constexpr char kTag[] = "DaemonService";
+constexpr char kServiceName[] = "encore_daemon";
+
+constexpr char kInterfaceDescriptor[] = "com.rem01gaming.encore.IEncoreDaemon";
+
+constexpr char kZygiskCallbackDescriptor[] =
+    "com.rem01gaming.encore.IEncoreZygiskCallback";
+
+enum class Code : uint32_t {
+  kPing = FIRST_CALL_TRANSACTION,
+  kGetStatusJson,
+  kReloadConfig,
+  kRegisterZygiskCallback,
+};
+
+enum class ZygiskCallbackCode : uint32_t {
+  kResolveBinderTxCode = FIRST_CALL_TRANSACTION,
+  kShowToast,
+};
+
+constexpr uid_t kAidSystem = 1000;
+
+bool CallerAllowed() {
+  const uid_t uid = AIBinder_getCallingUid();
+  return uid == 0 || uid == kAidSystem;
+}
+
+void WriteStatusOk(AParcel* out) {
+  AStatus* status = AStatus_newOk();
+  AParcel_writeStatusHeader(out, status);
+  AStatus_delete(status);
+}
+
+void WriteStatusSecurityException(AParcel* out) {
+  AStatus* status = AStatus_fromExceptionCode(EX_SECURITY);
+  AParcel_writeStatusHeader(out, status);
+  AStatus_delete(status);
+}
+
+bool StringAllocator(void* data, int32_t size, char** out) {
+  if (size < 0) return false;
+  auto* str = static_cast<std::string*>(data);
+  str->resize(static_cast<size_t>(size));
+  *out = str->data();
+  return true;
+}
+
+void* OnCreate(void* args) { return args; }
+void OnDestroy(void*) {}
+
+binder_status_t OnTransact(AIBinder* binder, transaction_code_t code,
+                           const AParcel* in, AParcel* out) {
+  if (!CallerAllowed()) {
+    LOGW_TAG(kTag, "Rejected transaction {} from uid {}", code,
+             AIBinder_getCallingUid());
+    WriteStatusSecurityException(out);
+    return STATUS_OK;
+  }
+
+  auto* self = static_cast<DaemonService*>(AIBinder_getUserData(binder));
+  const DaemonService::Callbacks& callbacks = self->callbacks();
+
+  switch (static_cast<Code>(code)) {
+    case Code::kPing: {
+      WriteStatusOk(out);
+      AParcel_writeBool(out, true);
+      return STATUS_OK;
+    }
+    case Code::kGetStatusJson: {
+      const std::string json =
+          callbacks.get_status_json ? callbacks.get_status_json() : "{}";
+      WriteStatusOk(out);
+      AParcel_writeString(out, json.c_str(), static_cast<int32_t>(json.size()));
+      return STATUS_OK;
+    }
+    case Code::kReloadConfig: {
+      const bool reloaded =
+          callbacks.reload_config ? callbacks.reload_config() : false;
+      if (!reloaded) {
+        LOGE_TAG(kTag, "ReloadConfig: callback reported failure");
+      }
+      WriteStatusOk(out);
+      return STATUS_OK;
+    }
+    case Code::kRegisterZygiskCallback: {
+      AIBinder* callback = nullptr;
+      if (AParcel_readStrongBinder(in, &callback) != STATUS_OK ||
+          !callback) {
+        AStatus* status = AStatus_fromExceptionCode(EX_ILLEGAL_ARGUMENT);
+        AParcel_writeStatusHeader(out, status);
+        AStatus_delete(status);
+        return STATUS_OK;
+      }
+      self->SetZygiskCallback(callback);
+      LOGI_TAG(kTag, "Zygisk callback registered");
+      WriteStatusOk(out);
+      return STATUS_OK;
+    }
+  }
+
+  LOGW_TAG(kTag, "Unknown transaction code {}", code);
+  return STATUS_UNKNOWN_TRANSACTION;
+}
+
+}  // namespace
+
+DaemonService& DaemonService::Get() {
+  static DaemonService instance;
+  return instance;
+}
+
+DaemonService::~DaemonService() {
+  std::lock_guard<std::mutex> lock(callback_mutex_);
+  if (callback_) {
+    AIBinder_unlinkToDeath(callback_, callback_death_recipient_, this);
+    AIBinder_decStrong(callback_);
+    callback_ = nullptr;
+  }
+  if (callback_death_recipient_) {
+    AIBinder_DeathRecipient_delete(callback_death_recipient_);
+  }
+}
+
+void DaemonService::SetCallbacks(Callbacks callbacks) {
+  callbacks_ = std::move(callbacks);
+}
+
+bool DaemonService::Start() {
+  if (!ABinderProcess_isThreadPoolStarted()) {
+    ABinderProcess_startThreadPool();
+  }
+
+  AIBinder_Class* clazz = AIBinder_Class_define(kInterfaceDescriptor, OnCreate,
+                                                OnDestroy, OnTransact);
+  if (!clazz) {
+    LOGE_TAG(kTag, "AIBinder_Class_define failed");
+    return false;
+  }
+
+  binder_ = AIBinder_new(clazz, this);
+  if (!binder_) {
+    LOGE_TAG(kTag, "AIBinder_new failed");
+    return false;
+  }
+
+  const binder_status_t status =
+      AServiceManager_addService(binder_, kServiceName);
+  if (status != STATUS_OK) {
+    LOGE_TAG(kTag, "AServiceManager_addService(\"{}\") failed, status={}",
+             kServiceName, status);
+    return false;
+  }
+
+  callback_death_recipient_ =
+      AIBinder_DeathRecipient_new(&DaemonService::OnCallbackDied);
+
+  LOGI_TAG(kTag, "Registered '{}' with servicemanager", kServiceName);
+  return true;
+}
+
+void DaemonService::SetZygiskCallback(AIBinder* callback) {
+  std::lock_guard<std::mutex> lock(callback_mutex_);
+  if (callback_) {
+    AIBinder_unlinkToDeath(callback_, callback_death_recipient_, this);
+    AIBinder_decStrong(callback_);
+  }
+  callback_ = callback;
+  AIBinder_incStrong(callback_);
+  AIBinder_linkToDeath(callback_, callback_death_recipient_, this);
+  callback_cv_.notify_all();
+}
+
+void DaemonService::OnCallbackDied(void* cookie) {
+  auto* self = static_cast<DaemonService*>(cookie);
+  std::lock_guard<std::mutex> lock(self->callback_mutex_);
+  LOGW_TAG(kTag, "Zygisk callback died (SystemUI restarted?)");
+  if (self->callback_) {
+    AIBinder_decStrong(self->callback_);
+    self->callback_ = nullptr;
+  }
+}
+
+bool DaemonService::WaitForZygiskCallback(std::chrono::milliseconds timeout) {
+  std::unique_lock<std::mutex> lock(callback_mutex_);
+  return callback_cv_.wait_for(lock, timeout,
+                               [this] { return callback_ != nullptr; });
+}
+
+std::optional<std::string> DaemonService::Resolve(std::string_view query) {
+  AIBinder* callback;
+  {
+    std::lock_guard<std::mutex> lock(callback_mutex_);
+    if (!callback_) return std::nullopt;
+    callback = callback_;
+    AIBinder_incStrong(callback);
+  }
+
+  AParcel* in = nullptr;
+  if (AIBinder_prepareTransaction(callback, &in) != STATUS_OK) {
+    LOGE_TAG(kTag, "Resolve: prepareTransaction failed");
+    AIBinder_decStrong(callback);
+    return std::nullopt;
+  }
+  AParcel_writeInterfaceToken(in, kZygiskCallbackDescriptor);
+  AParcel_writeString(in, query.data(), static_cast<int32_t>(query.size()));
+
+  AParcel* out = nullptr;
+  const binder_status_t status = AIBinder_transact(
+      callback, static_cast<transaction_code_t>(
+            ZygiskCallbackCode::kResolveBinderTxCode),
+      &in, &out, 0);
+  AIBinder_decStrong(callback);
+
+  if (status != STATUS_OK) {
+    LOGE_TAG(kTag, "Resolve(\"{}\"): transact failed, status={}", query,
+             status);
+    if (out) AParcel_delete(out);
+    return std::nullopt;
+  }
+
+  AStatus* st = nullptr;
+  AParcel_readStatusHeader(out, &st);
+  const bool ok = st && AStatus_isOk(st);
+  if (!ok) {
+    const char* desc = st ? AStatus_getDescription(st) : "null status";
+    LOGW_TAG(kTag, "Resolve(\"{}\") failed: {}", query, desc);
+    if (st) {
+      AStatus_deleteDescription(desc);
+      AStatus_delete(st);
+    }
+    AParcel_delete(out);
+    return std::nullopt;
+  }
+  AStatus_delete(st);
+
+  std::string value;
+  AParcel_readString(out, &value, StringAllocator);
+  AParcel_delete(out);
+  return value;
+}
+
+bool DaemonService::ShowToast(int duration, std::string_view message) {
+  AIBinder* callback;
+  {
+    std::lock_guard<std::mutex> lock(callback_mutex_);
+    if (!callback_) {
+      LOGW_TAG(kTag, "ShowToast: no Zygisk callback registered yet");
+      return false;
+    }
+    callback = callback_;
+    AIBinder_incStrong(callback);
+  }
+
+  AParcel* in = nullptr;
+  if (AIBinder_prepareTransaction(callback, &in) != STATUS_OK) {
+    LOGE_TAG(kTag, "ShowToast: prepareTransaction failed");
+    AIBinder_decStrong(callback);
+    return false;
+  }
+  AParcel_writeInterfaceToken(in, kZygiskCallbackDescriptor);
+  AParcel_writeInt32(in, duration);
+  AParcel_writeString(in, message.data(), static_cast<int32_t>(message.size()));
+
+  AParcel* out = nullptr;
+  const binder_status_t status =
+      AIBinder_transact(callback,
+                       static_cast<transaction_code_t>(ZygiskCallbackCode::kShowToast),
+                       &in, &out, 0);
+  AIBinder_decStrong(callback);
+
+  if (status != STATUS_OK) {
+    LOGE_TAG(kTag, "ShowToast: transact failed, status={}", status);
+    if (out) AParcel_delete(out);
+    return false;
+  }
+
+  AStatus* st = nullptr;
+  AParcel_readStatusHeader(out, &st);
+  const bool ok = st && AStatus_isOk(st);
+  if (!ok) {
+    const char* desc = st ? AStatus_getDescription(st) : "null status";
+    LOGW_TAG(kTag, "ShowToast failed: {}", desc);
+    if (st) {
+      AStatus_deleteDescription(desc);
+      AStatus_delete(st);
+    }
+  } else if (st) {
+    AStatus_delete(st);
+  }
+  AParcel_delete(out);
+  return ok;
+}
+
+}  // namespace encore

@@ -16,6 +16,9 @@
 
 #include "app/profile_controller.h"
 
+#include <rapidjson/stringbuffer.h>
+#include <rapidjson/writer.h>
+
 #include <algorithm>
 #include <utility>
 
@@ -137,6 +140,46 @@ void ProfileController::OnBatterySaverChanged(bool battery_saver) {
   LOGT("OnBatterySaverChanged: {}", battery_saver);
   battery_saver_ = battery_saver;
   EvaluateLocked();
+}
+
+ProfileController::Status ProfileController::GetStatus() const {
+  std::lock_guard<std::mutex> lock(mutex_);
+  Status status;
+  if (applied_) {
+    status.mode = ModeName(applied_->mode);
+    status.lite = applied_->lite;
+    status.tweaks_enabled = applied_->tweaks_enabled;
+  }
+  status.dnd_active = dnd_active_;
+  status.foreground_packages.reserve(foreground_.size());
+  for (const Session& session : foreground_) {
+    status.foreground_packages.push_back(session.package);
+  }
+  return status;
+}
+
+std::string ProfileController::GetStatusJson() const {
+  const Status status = GetStatus();
+
+  rapidjson::StringBuffer buffer;
+  rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+  writer.StartObject();
+  writer.Key("mode");
+  writer.String(status.mode.c_str());
+  writer.Key("lite");
+  writer.Bool(status.lite);
+  writer.Key("tweaksEnabled");
+  writer.Bool(status.tweaks_enabled);
+  writer.Key("dndActive");
+  writer.Bool(status.dnd_active);
+  writer.Key("foregroundPackages");
+  writer.StartArray();
+  for (const std::string& package : status.foreground_packages) {
+    writer.String(package.c_str());
+  }
+  writer.EndArray();
+  writer.EndObject();
+  return buffer.GetString();
 }
 
 void ProfileController::EvaluateLocked() {

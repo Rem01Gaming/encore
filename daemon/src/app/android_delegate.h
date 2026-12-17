@@ -21,16 +21,14 @@
 
 #include "app/profile_controller.h"
 #include "platform/binder/binder_monitor.h"
-#include "platform/bridge/encore_bridge.h"
 #include "tweaks/profile_applier.h"
 
 namespace encore {
 
 class AndroidDelegate : public ProfileController::Delegate {
  public:
-  AndroidDelegate(const ProfileApplier* applier, BinderMonitor* binder,
-                  EncoreBridge* bridge)
-      : applier_(applier), binder_(binder), bridge_(bridge) {}
+  AndroidDelegate(const ProfileApplier* applier, BinderMonitor* binder)
+      : applier_(applier), binder_(binder) {}
 
   void ApplyProfile(const Profile& profile) override;
   bool IsDoNotDisturbEnabled() override;
@@ -40,7 +38,6 @@ class AndroidDelegate : public ProfileController::Delegate {
  private:
   const ProfileApplier* const applier_;
   BinderMonitor* const binder_;
-  EncoreBridge* const bridge_;
 };
 
 }  // namespace encore

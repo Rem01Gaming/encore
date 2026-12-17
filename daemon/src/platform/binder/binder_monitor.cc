@@ -28,7 +28,7 @@
 #include <unordered_map>
 
 #include "platform/binder/binder_ndk.h"
-#include "platform/bridge/encore_bridge.h"
+#include "platform/binder/daemon_service.h"
 #include "platform/system/shell.h"
 #include "util/log.h"
 #include "util/paths.h"
@@ -139,16 +139,16 @@ static BinderMonitorState g_state;
 static std::unordered_map<std::string, uint32_t> RunResolver() {
   std::unordered_map<std::string, uint32_t> result;
 
-  auto& bridge = EncoreBridge::Get();
-  LOGI_TAG("BinderMonitor", "Waiting for the SystemUI bridge...");
-  if (!bridge.WaitUntilReady(std::chrono::seconds(60))) {
+  auto& daemon_service = DaemonService::Get();
+  LOGI_TAG("BinderMonitor", "Waiting for Zygisk's callback registration...");
+  if (!daemon_service.WaitForZygiskCallback(std::chrono::seconds(60))) {
     LOGE_TAG("BinderMonitor",
-             "SystemUI bridge not available, does Zygisk loaded?");
+             "Zygisk callback never registered, does Zygisk loaded?");
     return result;
   }
 
   for (const auto& [code, query] : kResolverQueries) {
-    auto reply = bridge.Call("RESOLVE", query.query);
+    auto reply = daemon_service.Resolve(query.query);
     if (!reply) continue;
 
     try {

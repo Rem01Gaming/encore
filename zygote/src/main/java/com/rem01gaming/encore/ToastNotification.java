@@ -30,28 +30,18 @@ public final class ToastNotification {
     private ToastNotification() {
     }
 
-    public static String show(String args) throws Exception {
-        int duration = Toast.LENGTH_SHORT;
-        String message = args;
-
-        int space = args.indexOf(' ');
-        if (space > 0) {
-            String token = args.substring(0, space);
-            if (token.equals("SHORT") || token.equals("LONG")) {
-                duration = token.equals("LONG") ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT;
-                message = args.substring(space + 1);
-            }
+    public static void show(int duration, String message) {
+        if (message == null || message.isEmpty()) {
+            throw new IllegalArgumentException("empty message");
         }
-        if (message.isEmpty()) throw new IllegalArgumentException("empty message");
 
         Context context = currentContext();
         Handler handler = getMainHandler();
-        if (context == null || handler == null) throw new IllegalStateException("SystemUI is not ready yet");
+        if (context == null || handler == null) {
+            throw new IllegalStateException("SystemUI is not ready yet");
+        }
 
-        final int finalDuration = duration;
-        final String finalMessage = message;
-        handler.post(() -> Toast.makeText(context, finalMessage, finalDuration).show());
-        return null;
+        handler.post(() -> Toast.makeText(context, message, duration).show());
     }
 
     private static Context currentContext() {

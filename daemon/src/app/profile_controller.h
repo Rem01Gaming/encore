@@ -66,6 +66,16 @@ class ProfileController {
   void OnScreenChanged(bool interactive);
   void OnBatterySaverChanged(bool battery_saver);
 
+  struct Status {
+    std::string mode = "balance";
+    bool lite = false;
+    bool tweaks_enabled = true;
+    bool dnd_active = false;
+    std::vector<std::string> foreground_packages;
+  };
+  Status GetStatus() const;
+  std::string GetStatusJson() const;
+
  private:
   struct Session {
     pid_t pid;
@@ -83,7 +93,7 @@ class ProfileController {
   Delegate* const delegate_;
   const Clock clock_;
 
-  std::mutex mutex_;
+  mutable std::mutex mutex_;
   bool ready_ = false;
 
   std::vector<Session> foreground_;

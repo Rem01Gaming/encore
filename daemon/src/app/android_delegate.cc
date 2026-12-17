@@ -16,6 +16,7 @@
 
 #include "app/android_delegate.h"
 
+#include "platform/binder/daemon_service.h"
 #include "platform/system/system_util.h"
 
 namespace encore {
@@ -33,7 +34,8 @@ void AndroidDelegate::SetDoNotDisturb(bool enabled) {
 }
 
 void AndroidDelegate::ShowBoostToast(const std::string& package) {
-  bridge_->Call("TOAST", "SHORT Boosting " + package);
+  constexpr int kToastLengthShort = 0;
+  DaemonService::Get().ShowToast(kToastLengthShort, "Boosting " + package);
 }
 
 }  // namespace encore
