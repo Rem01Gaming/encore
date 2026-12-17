@@ -97,6 +97,17 @@ bool StringAllocator(void* data, int32_t size, char** out) {
 void* OnCreate(void* args) { return args; }
 void OnDestroy(void*) {}
 
+binder_status_t CallbackTransact(AIBinder*, transaction_code_t, const AParcel*,
+                                 AParcel*) {
+  return STATUS_UNKNOWN_TRANSACTION;
+}
+
+AIBinder_Class* ZygiskCallbackClass() {
+  static AIBinder_Class* clazz = AIBinder_Class_define(
+      kZygiskCallbackDescriptor, OnCreate, OnDestroy, CallbackTransact);
+  return clazz;
+}
+
 binder_status_t OnTransact(AIBinder* binder, transaction_code_t code,
                            const AParcel* in, AParcel* out) {
   if (!CallerAllowed()) {
@@ -133,14 +144,13 @@ binder_status_t OnTransact(AIBinder* binder, transaction_code_t code,
     }
     case Code::kRegisterZygiskCallback: {
       AIBinder* callback = nullptr;
-      if (AParcel_readStrongBinder(in, &callback) != STATUS_OK ||
-          !callback) {
+      if (AParcel_readStrongBinder(in, &callback) != STATUS_OK || !callback ||
+          !self->SetZygiskCallback(callback)) {
         AStatus* status = AStatus_fromExceptionCode(EX_ILLEGAL_ARGUMENT);
         AParcel_writeStatusHeader(out, status);
         AStatus_delete(status);
         return STATUS_OK;
       }
-      self->SetZygiskCallback(callback);
       LOGI_TAG(kTag, "Zygisk callback registered");
       WriteStatusOk(out);
       return STATUS_OK;
@@ -207,16 +217,22 @@ bool DaemonService::Start() {
   return true;
 }
 
-void DaemonService::SetZygiskCallback(AIBinder* callback) {
+bool DaemonService::SetZygiskCallback(AIBinder* callback) {
+  if (!AIBinder_associateClass(callback, ZygiskCallbackClass())) {
+    LOGE_TAG(kTag, "Callback does not implement {}", kZygiskCallbackDescriptor);
+    AIBinder_decStrong(callback);
+    return false;
+  }
+
   std::lock_guard<std::mutex> lock(callback_mutex_);
   if (callback_) {
     AIBinder_unlinkToDeath(callback_, callback_death_recipient_, this);
     AIBinder_decStrong(callback_);
   }
   callback_ = callback;
-  AIBinder_incStrong(callback_);
   AIBinder_linkToDeath(callback_, callback_death_recipient_, this);
   callback_cv_.notify_all();
+  return true;
 }
 
 void DaemonService::OnCallbackDied(void* cookie) {

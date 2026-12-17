@@ -85,7 +85,8 @@ class DaemonService {
   bool ShowToast(int duration, std::string_view message);
 
   const Callbacks& callbacks() const { return callbacks_; }
-  void SetZygiskCallback(AIBinder* callback);
+
+  bool SetZygiskCallback(AIBinder* callback);
 
  private:
   DaemonService() = default;
