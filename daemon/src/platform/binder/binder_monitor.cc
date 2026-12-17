@@ -182,7 +182,7 @@ static binder_status_t NoopTransact(AIBinder*, uint32_t, const AParcel*,
 static bool StringAllocator(void* data, int32_t size, char** out) {
   if (size < 0) return false;
   auto* str = static_cast<std::string*>(data);
-  str->resize(static_cast<size_t>(size));
+  str->resize(size > 0 ? static_cast<size_t>(size) - 1 : 0);
   *out = str->data();
   return true;
 }

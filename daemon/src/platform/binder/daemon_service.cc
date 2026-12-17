@@ -89,7 +89,7 @@ void WriteStatusSecurityException(AParcel* out) {
 bool StringAllocator(void* data, int32_t size, char** out) {
   if (size < 0) return false;
   auto* str = static_cast<std::string*>(data);
-  str->resize(static_cast<size_t>(size));
+  str->resize(size > 0 ? static_cast<size_t>(size) - 1 : 0);
   *out = str->data();
   return true;
 }
@@ -171,7 +171,7 @@ DaemonService& DaemonService::Get() {
 DaemonService::~DaemonService() {
   std::lock_guard<std::mutex> lock(callback_mutex_);
   if (callback_) {
-    AIBinder_unlinkToDeath(callback_, callback_death_recipient_, this);
+    AIBinder_unlinkToDeath(callback_, callback_death_recipient_, nullptr);
     AIBinder_decStrong(callback_);
     callback_ = nullptr;
   }
@@ -226,22 +226,22 @@ bool DaemonService::SetZygiskCallback(AIBinder* callback) {
 
   std::lock_guard<std::mutex> lock(callback_mutex_);
   if (callback_) {
-    AIBinder_unlinkToDeath(callback_, callback_death_recipient_, this);
+    AIBinder_unlinkToDeath(callback_, callback_death_recipient_, nullptr);
     AIBinder_decStrong(callback_);
   }
   callback_ = callback;
-  AIBinder_linkToDeath(callback_, callback_death_recipient_, this);
+  AIBinder_linkToDeath(callback_, callback_death_recipient_, nullptr);
   callback_cv_.notify_all();
   return true;
 }
 
-void DaemonService::OnCallbackDied(void* cookie) {
-  auto* self = static_cast<DaemonService*>(cookie);
-  std::lock_guard<std::mutex> lock(self->callback_mutex_);
-  LOGW_TAG(kTag, "Zygisk callback died (SystemUI restarted?)");
-  if (self->callback_) {
-    AIBinder_decStrong(self->callback_);
-    self->callback_ = nullptr;
+void DaemonService::OnCallbackDied(void*) {
+  auto& self = DaemonService::Get();
+  std::lock_guard<std::mutex> lock(self.callback_mutex_);
+  LOGW_TAG(kTag, "Zygisk callback died (does systemui restarted?)");
+  if (self.callback_) {
+    AIBinder_decStrong(self.callback_);
+    self.callback_ = nullptr;
   }
 }
 
