@@ -53,10 +53,11 @@ namespace encore {
  * Resolve() before Daemon's other members (which used to own this) exist.
  *
  * Caller identity is checked per-transaction against AIBinder_getCallingUid;
- * only uid 0 (root) and AID_SYSTEM (1000, i.e. the Zygisk-injected SystemUI
- * process) are accepted. This mirrors the sepolicy rule that only lets
- * SystemUI's domain `find` the service in the first place; the uid check is
- * defense in depth in case the service name ever leaks to a broader sepolicy
+ * only uid 0 (root), AID_SYSTEM (1000) and the uid of com.android.systemui
+ * (an application uid, resolved by stat on its data directory) are accepted.
+ * This mirrors the sepolicy rule that only lets SystemUI's domain `find` the
+ * service in the first place; the uid check is defense in depth in case the
+ * service name ever leaks to a broader sepolicy
  * grant.
  */
 class DaemonService {
