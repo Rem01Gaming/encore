@@ -24,6 +24,7 @@ import com.v7878.zygisk.ZygoteLoader;
 public final class ZygoteEntry {
 
     private static final String TAG = "EncoreTweaks";
+    private static final String SYSTEM_UI = "com.android.systemui";
 
     private ZygoteEntry() {
     }
@@ -34,9 +35,9 @@ public final class ZygoteEntry {
     public static void main() {
         String pkg = ZygoteLoader.getPackageName();
         try {
-            if (!ZygoteLoader.PACKAGE_SYSTEM_SERVER.equals(pkg)) {
+            if (!SYSTEM_UI.equals(pkg)) {
                 Log.w(TAG, "unexpected injection target: " + pkg);
-            } else if (ZygoteLoader.PROCESS_SYSTEM_SERVER.equals(ZygoteLoader.getProcessName())) {
+            } else if (SYSTEM_UI.equals(ZygoteLoader.getProcessName())) {
                 DaemonCallbackRegistrar.start();
             }
         } catch (Throwable t) {

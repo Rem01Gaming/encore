@@ -33,8 +33,7 @@ android {
 }
 
 zygisk {
-    // "android" is ZygoteLoader.PACKAGE_SYSTEM_SERVER: inject into system_server
-    packages("android")
+    packages("com.android.systemui")
 
     // To make zygote loader happy
     id = "encore"

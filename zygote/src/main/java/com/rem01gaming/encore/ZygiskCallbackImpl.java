@@ -16,22 +16,10 @@
 
 package com.rem01gaming.encore;
 
-import android.os.Binder;
-
 final class ZygiskCallbackImpl extends IEncoreZygiskCallback.Stub {
-
-    private static final int ROOT_UID = 0;
-
-    private static void enforceCallerIsDaemon() {
-        int uid = Binder.getCallingUid();
-        if (uid != ROOT_UID) {
-            throw new SecurityException("caller uid " + uid + " is not allowed");
-        }
-    }
 
     @Override
     public String resolveBinderTxCode(String query) {
-        enforceCallerIsDaemon();
         try {
             return BinderResolver.resolve(query);
         } catch (IllegalArgumentException e) {
@@ -43,7 +31,6 @@ final class ZygiskCallbackImpl extends IEncoreZygiskCallback.Stub {
 
     @Override
     public void showToast(int duration, String message) {
-        enforceCallerIsDaemon();
         try {
             ToastNotification.show(duration, message);
         } catch (IllegalArgumentException | IllegalStateException e) {
