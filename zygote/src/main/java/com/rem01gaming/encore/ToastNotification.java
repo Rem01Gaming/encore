@@ -38,7 +38,7 @@ public final class ToastNotification {
         Context context = currentContext();
         Handler handler = getMainHandler();
         if (context == null || handler == null) {
-            throw new IllegalStateException("SystemUI is not ready yet");
+            throw new IllegalStateException("system_server is not ready yet");
         }
 
         handler.post(() -> Toast.makeText(context, message, duration).show());

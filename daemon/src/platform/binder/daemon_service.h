@@ -30,42 +30,10 @@ struct AIBinder_DeathRecipient;
 
 namespace encore {
 
-/**
- * @brief Hosts IEncoreDaemon (see
- * common/aidl/.../IEncoreDaemon.aidl) as a named Binder service, so the
- * Zygisk-side module (running inside SystemUI) can call into the daemon.
- *
- * This replaces EncoreBridge entirely, in both directions:
- *  - Daemon-satisfiable calls (status, config reload) are plain two-way
- *    transactions on this service, Zygisk as client, same as before.
- *  - Calls that need SystemUI's own context (toasts, resolving framework
- *    transaction codes via reflection) are now served by a callback object
- *    (IEncoreZygiskCallback) that Zygisk constructs locally and hands to
- *    this service via registerZygiskCallback(), piggybacking on the
- *    connection Zygisk already has as our client. This avoids SystemUI ever
- *    needing to register its own named Binder service (which stock sepolicy
- *    generally won't allow for an ordinary priv-app domain), the same way
- *    binder_monitor.cc already hands *its* callback objects (IProcessObserver
- *    etc.) to system_server as call parameters rather than named services.
- *
- * Singleton, matching BinderMonitor/EncoreBridge's existing style, because
- * binder_monitor.cc's RunResolver() needs to call WaitForZygiskCallback() /
- * Resolve() before Daemon's other members (which used to own this) exist.
- *
- * Caller identity is checked per-transaction against AIBinder_getCallingUid;
- * only uid 0 (root), AID_SYSTEM (1000) and the uid of com.android.systemui
- * (an application uid, resolved by stat on its data directory) are accepted.
- * This mirrors the sepolicy rule that only lets SystemUI's domain `find` the
- * service in the first place; the uid check is defense in depth in case the
- * service name ever leaks to a broader sepolicy
- * grant.
- */
 class DaemonService {
  public:
   struct Callbacks {
-    // Returns the JSON produced by ProfileController::GetStatusJson().
     std::function<std::string()> get_status_json;
-    // Returns ConfigStore::Reload()'s result.
     std::function<bool()> reload_config;
   };
 
@@ -97,7 +65,7 @@ class DaemonService {
 
   std::mutex callback_mutex_;
   std::condition_variable callback_cv_;
-  AIBinder* callback_ = nullptr;  // strong ref, owned; null if unregistered
+  AIBinder* callback_ = nullptr;
   AIBinder_DeathRecipient* callback_death_recipient_ = nullptr;
 
   static void OnCallbackDied(void* cookie);

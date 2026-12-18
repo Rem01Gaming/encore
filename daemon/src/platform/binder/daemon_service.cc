@@ -16,9 +16,6 @@
 
 #include "platform/binder/daemon_service.h"
 
-#include <sys/stat.h>
-
-#include <atomic>
 #include <string>
 #include <utility>
 
@@ -49,29 +46,10 @@ enum class ZygiskCallbackCode : uint32_t {
 };
 
 constexpr uid_t kAidSystem = 1000;
-constexpr uid_t kFirstApplicationUid = 10000;
-constexpr uid_t kUnknownUid = static_cast<uid_t>(-1);
-constexpr char kSystemUiPackage[] = "com.android.systemui";
-constexpr char kDataDir[] = "/data/data/";
-
-uid_t LookupPackageUid(const std::string& package) {
-  struct stat st;
-  if (stat((kDataDir + package).c_str(), &st) != 0) return kUnknownUid;
-  return st.st_uid;
-}
-
 
 bool CallerAllowed() {
-  static std::atomic<uid_t> system_ui_uid{kUnknownUid};
-
   const uid_t uid = AIBinder_getCallingUid();
-  if (uid == 0 || uid == kAidSystem) return true;
-  if (uid < kFirstApplicationUid) return false;
-  if (uid == system_ui_uid.load()) return true;
-
-  const uid_t resolved = LookupPackageUid(kSystemUiPackage);
-  system_ui_uid.store(resolved);
-  return resolved != kUnknownUid && uid == resolved;
+  return uid == 0 || uid == kAidSystem;
 }
 
 void WriteStatusOk(AParcel* out) {
@@ -238,7 +216,7 @@ bool DaemonService::SetZygiskCallback(AIBinder* callback) {
 void DaemonService::OnCallbackDied(void*) {
   auto& self = DaemonService::Get();
   std::lock_guard<std::mutex> lock(self.callback_mutex_);
-  LOGW_TAG(kTag, "Zygisk callback died (does systemui restarted?)");
+  LOGW_TAG(kTag, "Zygisk callback died (did system_server crashed?)");
   if (self.callback_) {
     AIBinder_decStrong(self.callback_);
     self.callback_ = nullptr;
