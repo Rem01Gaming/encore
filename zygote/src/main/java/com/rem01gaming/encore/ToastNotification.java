@@ -54,6 +54,10 @@ public final class ToastNotification {
         }
     }
 
+    static Context getContext() {
+        return currentContext();
+    }
+
     private static synchronized Handler getMainHandler() {
         if (mainHandler == null) {
             Looper mainLooper = Looper.getMainLooper();

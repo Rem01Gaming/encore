@@ -29,7 +29,6 @@
 
 #include "platform/binder/binder_ndk.h"
 #include "platform/binder/daemon_service.h"
-#include "platform/system/shell.h"
 #include "util/log.h"
 #include "util/paths.h"
 
@@ -310,18 +309,14 @@ static bool QueryIsPowerSaveMode() {
                              "android.os.IPowerManager", 0) != 0;
   }
 
-  // Thanks Ximi for this fuckery
-  PipeResult result = PopenDirect(
-      {"/system/bin/settings", "get", "system", "POWER_SAVE_MODE_OPEN"});
-  if (!result.stream) {
-    LOGW_TAG("BinderMonitor", "Failed to read MIUI battery saver setting");
+  auto value =
+      DaemonService::Get().GetSettingValue("system", "POWER_SAVE_MODE_OPEN");
+  if (!value) {
+    LOGW_TAG("BinderMonitor",
+             "Failed to read MIUI battery saver setting via Zygisk callback");
     return false;
   }
-
-  char value[32] = {};
-  if (!fgets(value, sizeof(value), result.stream)) return false;
-  return value[0] == '1' &&
-         (value[1] == '\0' || value[1] == '\n' || value[1] == '\r');
+  return *value == "1";
 }
 
 // =============================================================================

@@ -19,4 +19,6 @@ package com.rem01gaming.encore;
 interface IEncoreZygiskCallback {
     String resolveBinderTxCode(String query);
     void showToast(int duration, String message);
+    String getSettingValue(String table, String key);
+    void setSettingValue(String table, String key, String value);
 }

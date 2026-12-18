@@ -39,4 +39,26 @@ final class ZygiskCallbackImpl extends IEncoreZygiskCallback.Stub {
             throw new IllegalStateException(e.getMessage(), e);
         }
     }
+
+    @Override
+    public String getSettingValue(String table, String key) {
+        try {
+            return SystemSetting.get(table, key);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void setSettingValue(String table, String key, String value) {
+        try {
+            SystemSetting.put(table, key, value);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalStateException(e.getMessage(), e);
+        }
+    }
 }

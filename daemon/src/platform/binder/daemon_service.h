@@ -82,6 +82,12 @@ class DaemonService {
 
   std::optional<std::string> Resolve(std::string_view query);
 
+  std::optional<std::string> GetSettingValue(std::string_view table,
+                                             std::string_view key);
+
+  bool SetSettingValue(std::string_view table, std::string_view key,
+                        std::string_view value);
+
   bool ShowToast(int duration, std::string_view message);
 
   const Callbacks& callbacks() const { return callbacks_; }

@@ -46,6 +46,8 @@ enum class Code : uint32_t {
 enum class ZygiskCallbackCode : uint32_t {
   kResolveBinderTxCode = FIRST_CALL_TRANSACTION,
   kShowToast,
+  kGetSettingValue,
+  kSetSettingValue,
 };
 
 constexpr uid_t kAidSystem = 1000;
@@ -302,6 +304,117 @@ std::optional<std::string> DaemonService::Resolve(std::string_view query) {
   AParcel_readString(out, &value, StringAllocator);
   AParcel_delete(out);
   return value;
+}
+
+std::optional<std::string> DaemonService::GetSettingValue(
+    std::string_view table, std::string_view key) {
+  AIBinder* callback;
+  {
+    std::lock_guard<std::mutex> lock(callback_mutex_);
+    if (!callback_) return std::nullopt;
+    callback = callback_;
+    AIBinder_incStrong(callback);
+  }
+
+  AParcel* in = nullptr;
+  if (AIBinder_prepareTransaction(callback, &in) != STATUS_OK) {
+    LOGE_TAG(kTag, "GetSettingValue: prepareTransaction failed");
+    AIBinder_decStrong(callback);
+    return std::nullopt;
+  }
+  AParcel_writeInterfaceToken(in, kZygiskCallbackDescriptor);
+  AParcel_writeString(in, table.data(), static_cast<int32_t>(table.size()));
+  AParcel_writeString(in, key.data(), static_cast<int32_t>(key.size()));
+
+  AParcel* out = nullptr;
+  const binder_status_t status = AIBinder_transact(
+      callback,
+      static_cast<transaction_code_t>(ZygiskCallbackCode::kGetSettingValue),
+      &in, &out, 0);
+  AIBinder_decStrong(callback);
+
+  if (status != STATUS_OK) {
+    LOGE_TAG(kTag, "GetSettingValue(\"{}/{}\"): transact failed, status={}",
+             table, key, status);
+    if (out) AParcel_delete(out);
+    return std::nullopt;
+  }
+
+  AStatus* st = nullptr;
+  AParcel_readStatusHeader(out, &st);
+  const bool ok = st && AStatus_isOk(st);
+  if (!ok) {
+    const char* desc = st ? AStatus_getDescription(st) : "null status";
+    LOGW_TAG(kTag, "GetSettingValue(\"{}/{}\") failed: {}", table, key, desc);
+    if (st) {
+      AStatus_deleteDescription(desc);
+      AStatus_delete(st);
+    }
+    AParcel_delete(out);
+    return std::nullopt;
+  }
+  AStatus_delete(st);
+
+  std::string value;
+  AParcel_readString(out, &value, StringAllocator);
+  AParcel_delete(out);
+  return value;
+}
+
+bool DaemonService::SetSettingValue(std::string_view table,
+                                     std::string_view key,
+                                     std::string_view value) {
+  AIBinder* callback;
+  {
+    std::lock_guard<std::mutex> lock(callback_mutex_);
+    if (!callback_) {
+      LOGW_TAG(kTag, "SetSettingValue: no Zygisk callback registered yet");
+      return false;
+    }
+    callback = callback_;
+    AIBinder_incStrong(callback);
+  }
+
+  AParcel* in = nullptr;
+  if (AIBinder_prepareTransaction(callback, &in) != STATUS_OK) {
+    LOGE_TAG(kTag, "SetSettingValue: prepareTransaction failed");
+    AIBinder_decStrong(callback);
+    return false;
+  }
+  AParcel_writeInterfaceToken(in, kZygiskCallbackDescriptor);
+  AParcel_writeString(in, table.data(), static_cast<int32_t>(table.size()));
+  AParcel_writeString(in, key.data(), static_cast<int32_t>(key.size()));
+  AParcel_writeString(in, value.data(), static_cast<int32_t>(value.size()));
+
+  AParcel* out = nullptr;
+  const binder_status_t status = AIBinder_transact(
+      callback,
+      static_cast<transaction_code_t>(ZygiskCallbackCode::kSetSettingValue),
+      &in, &out, 0);
+  AIBinder_decStrong(callback);
+
+  if (status != STATUS_OK) {
+    LOGE_TAG(kTag, "SetSettingValue(\"{}/{}\"): transact failed, status={}",
+             table, key, status);
+    if (out) AParcel_delete(out);
+    return false;
+  }
+
+  AStatus* st = nullptr;
+  AParcel_readStatusHeader(out, &st);
+  const bool ok = st && AStatus_isOk(st);
+  if (!ok) {
+    const char* desc = st ? AStatus_getDescription(st) : "null status";
+    LOGW_TAG(kTag, "SetSettingValue(\"{}/{}\") failed: {}", table, key, desc);
+    if (st) {
+      AStatus_deleteDescription(desc);
+      AStatus_delete(st);
+    }
+  } else if (st) {
+    AStatus_delete(st);
+  }
+  AParcel_delete(out);
+  return ok;
 }
 
 bool DaemonService::ShowToast(int duration, std::string_view message) {
