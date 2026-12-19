@@ -122,6 +122,7 @@ struct BinderMonitorState {
 
   std::thread power_save_poll_thread;
   std::atomic<bool> stop_power_save_polling{false};
+  std::atomic<bool> screen_interactive{true};
 
   uint32_t GetCode(TxCode code) const {
     auto it = tx_codes.find(code);
@@ -382,6 +383,16 @@ static binder_status_t DisplayCallbackTransact(AIBinder*, uint32_t code,
   bool current = QueryIsInteractive();
   if (current != g_state.display_last_state) {
     g_state.display_last_state = current;
+    g_state.screen_interactive = current;
+    // Capture battery saver state at the moment of doze and refresh it on
+    // wake so changes made while the screen was off are not missed.
+    bool power_save = QueryIsPowerSaveMode();
+    if (power_save != g_state.power_save_last_state) {
+      g_state.power_save_last_state = power_save;
+      if (g_state.power_save_callback) {
+        g_state.power_save_callback(power_save);
+      }
+    }
     if (g_state.display_callback) g_state.display_callback(current);
   }
   return STATUS_OK;
@@ -389,11 +400,13 @@ static binder_status_t DisplayCallbackTransact(AIBinder*, uint32_t code,
 
 static void PollPowerSave() {
   while (!g_state.stop_power_save_polling) {
-    bool current = QueryIsPowerSaveMode();
-    if (current != g_state.power_save_last_state) {
-      g_state.power_save_last_state = current;
-      if (g_state.power_save_callback) {
-        g_state.power_save_callback(current);
+    if (g_state.screen_interactive) {
+      bool current = QueryIsPowerSaveMode();
+      if (current != g_state.power_save_last_state) {
+        g_state.power_save_last_state = current;
+        if (g_state.power_save_callback) {
+          g_state.power_save_callback(current);
+        }
       }
     }
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
@@ -543,6 +556,7 @@ bool BinderMonitor::Initialize() {
   }
 
   g_state.display_last_state = QueryIsInteractive();
+  g_state.screen_interactive = g_state.display_last_state;
   if (g_state.display_callback)
     g_state.display_callback(g_state.display_last_state);
 
