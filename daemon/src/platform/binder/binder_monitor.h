@@ -29,10 +29,6 @@ struct ProcessObserverCallbacks {
   std::function<void(int32_t pid, int32_t uid, int32_t service_types)>
       on_foreground_services_changed;
   std::function<void(int32_t pid, int32_t uid)> on_process_died;
-  std::function<void(int32_t pid, int32_t process_uid, int32_t package_uid,
-                     const std::string& package_name,
-                     const std::string& process_name)>
-      on_process_started;
 };
 
 using DisplayStateCallback = std::function<void(bool is_interactive)>;

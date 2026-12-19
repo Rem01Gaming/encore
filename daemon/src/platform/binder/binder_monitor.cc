@@ -47,7 +47,6 @@ enum class TxCode {
   kOnForegroundActivitiesChanged,
   kOnForegroundServicesChanged,
   kOnProcessDied,
-  kOnProcessStarted,
   kOnDisplayEvent,
   kGetPackageNameForUid
 };
@@ -83,9 +82,6 @@ static const std::unordered_map<TxCode, ResolverQuery> kResolverQueries = {
       true, 0}},
     {TxCode::kOnProcessDied,
      {"android.app.IProcessObserver.Stub::TRANSACTION_onProcessDied", true, 0}},
-    {TxCode::kOnProcessStarted,
-     {"android.app.IProcessObserver.Stub::TRANSACTION_onProcessStarted", false,
-      0}},
     {TxCode::kOnDisplayEvent,
      {"android.hardware.display.IDisplayManagerCallback.Stub::TRANSACTION_"
       "onDisplayEvent",
@@ -358,21 +354,6 @@ static binder_status_t ProcessObserverTransact(AIBinder*, uint32_t code,
     }
     return STATUS_OK;
   }
-  uint32_t code_on_process_started = g_state.GetCode(TxCode::kOnProcessStarted);
-  if (code_on_process_started != 0 && code == code_on_process_started) {
-    int32_t pid = -1, process_uid = -1, package_uid = -1;
-    std::string package_name, process_name;
-    AParcel_readInt32(in, &pid);
-    AParcel_readInt32(in, &process_uid);
-    AParcel_readInt32(in, &package_uid);
-    AParcel_readString(in, &package_name, StringAllocator);
-    AParcel_readString(in, &process_name, StringAllocator);
-    if (g_state.process_callbacks.on_process_started) {
-      g_state.process_callbacks.on_process_started(
-          pid, process_uid, package_uid, package_name, process_name);
-    }
-    return STATUS_OK;
-  }
   return STATUS_UNKNOWN_ERROR;
 }
 
@@ -455,11 +436,6 @@ bool BinderMonitor::Initialize() {
   }
   if (missing_required) return false;
 
-  if (g_state.GetCode(TxCode::kOnProcessStarted) == 0) {
-    LOGW_TAG("BinderMonitor",
-             "TRANSACTION_onProcessStarted not resolved, onProcessStarted "
-             "callback disabled");
-  }
   LOGI_TAG("BinderMonitor", "All required transaction codes resolved");
 
   struct {
