@@ -48,7 +48,10 @@ public final class ToastNotification {
         try {
             Class<?> activityThread = Class.forName("android.app.ActivityThread");
             Method currentApplication = activityThread.getDeclaredMethod("currentApplication");
-            return (Context) currentApplication.invoke(null);
+            Context context = (Context) currentApplication.invoke(null);
+            if (context != null) return context;
+            Method getSystemContext = activityThread.getDeclaredMethod("getSystemContext");
+            return (Context) getSystemContext.invoke(activityThread.getMethod("currentActivityThread").invoke(null));
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("cannot resolve application context", e);
         }
@@ -56,6 +59,16 @@ public final class ToastNotification {
 
     static Context getContext() {
         return currentContext();
+    }
+
+    static Context getApplicationContextOrNull() {
+        try {
+            Class<?> activityThread = Class.forName("android.app.ActivityThread");
+            Method currentApplication = activityThread.getDeclaredMethod("currentApplication");
+            return (Context) currentApplication.invoke(null);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private static synchronized Handler getMainHandler() {

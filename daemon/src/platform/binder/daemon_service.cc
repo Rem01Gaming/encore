@@ -38,9 +38,10 @@ constexpr char kZygiskCallbackDescriptor[] =
 
 enum class Code : uint32_t {
   kPing = FIRST_CALL_TRANSACTION,
-  kGetStatusJson,
-  kReloadConfig,
   kRegisterZygiskCallback,
+  kGetStatusJson,
+  kGetOverlayData,
+  kReloadConfig,
 };
 
 enum class ZygiskCallbackCode : uint32_t {
@@ -155,6 +156,13 @@ binder_status_t OnTransact(AIBinder* binder, transaction_code_t code,
       }
       LOGI_TAG(kTag, "Zygisk callback registered");
       WriteStatusOk(out);
+      return STATUS_OK;
+    }
+    case Code::kGetOverlayData: {
+      const std::string json =
+          callbacks.get_overlay_data ? callbacks.get_overlay_data() : "{}";
+      WriteStatusOk(out);
+      AParcel_writeString(out, json.c_str(), static_cast<int32_t>(json.size()));
       return STATUS_OK;
     }
   }

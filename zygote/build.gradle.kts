@@ -3,6 +3,10 @@ plugins {
     alias(libs.plugins.zygoteloader)
 }
 
+dependencies {
+    implementation("org.json:json:20240303")
+}
+
 android {
     namespace = "com.rem01gaming.encore"
 

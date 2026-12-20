@@ -27,6 +27,7 @@
 #include "platform/binder/daemon_service.h"
 #include "platform/system/signal_handler.h"
 #include "platform/system/system_util.h"
+#include "tweaks/overlay_data_store.h"
 #include "util/log.h"
 #include "util/module_property.h"
 #include "util/paths.h"
@@ -50,6 +51,7 @@ Daemon::Daemon()
   DaemonService::Get().SetCallbacks(DaemonService::Callbacks{
       .get_status_json = [this] { return controller_.GetStatusJson(); },
       .reload_config = [this] { return config_.Reload(); },
+      .get_overlay_data = [] { return OverlayDataStore::GetOverlayJson(); },
   });
 }
 

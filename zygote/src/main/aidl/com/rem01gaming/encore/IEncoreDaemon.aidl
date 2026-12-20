@@ -20,7 +20,8 @@ import com.rem01gaming.encore.IEncoreZygiskCallback;
 
 interface IEncoreDaemon {
     boolean ping();
-    String getStatusJson();
-    void reloadConfig();
     void registerZygiskCallback(IEncoreZygiskCallback callback);
+    String getStatusJson();
+    String getOverlayData();
+    void reloadConfig();
 }

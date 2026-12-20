@@ -29,6 +29,7 @@ final class DaemonCallbackRegistrar {
     }
 
     static void start() {
+        OverlaySettingObserver.attachWhenReady();
         Thread thread = new Thread(DaemonCallbackRegistrar::runForever,
                 "encore-daemon-registrar");
         thread.setDaemon(true);
@@ -50,6 +51,7 @@ final class DaemonCallbackRegistrar {
         IEncoreDaemon daemon = waitForDaemon();
         daemon.registerZygiskCallback(new ZygiskCallbackImpl());
         Log.i(TAG, "registered callback with encore_daemon");
+
         waitForDeath(daemon.asBinder());
     }
 
@@ -71,7 +73,6 @@ final class DaemonCallbackRegistrar {
         try {
             binder.linkToDeath(recipient, 0);
         } catch (RemoteException e) {
-            // Already dead, fall through so the caller retries immediately.
             return;
         }
         synchronized (lock) {
