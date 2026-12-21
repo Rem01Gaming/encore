@@ -19,6 +19,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tweaks/overlay_layout.h"
@@ -34,6 +35,11 @@ class OverlayDataStore {
   static std::optional<long long> ReadInt(const std::string& path);
   static std::optional<long long> ReadBatteryCurrentMa();
   static std::optional<int> ReadBatteryLevelPct();
+  static std::optional<std::pair<long long, int>> ReadAdreno();
+  // Hottest SoC die sensor (cpu-*, cpuss-*, gpuss-*) in °C.
+  static std::optional<int> ReadSocTempC();
+  // Battery temperature in °C (thermal zone "battery", else power_supply).
+  static std::optional<int> ReadBatteryTempC();
 };
 
 }  // namespace encore

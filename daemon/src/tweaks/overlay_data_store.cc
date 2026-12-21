@@ -17,6 +17,8 @@
 #include "tweaks/overlay_data_store.h"
 
 #include <dirent.h>
+#include <cstdlib>
+#include <unistd.h>
 #include <fstream>
 #include <sstream>
 
@@ -36,6 +38,17 @@ namespace {
 
 constexpr char kCpufreqRoot[] = "/sys/devices/system/cpu/cpufreq";
 constexpr char kProcStat[] = "/proc/stat";
+constexpr char kAdrenoRoot[] = "/sys/class/kgsl/kgsl-3d0";
+constexpr char kThermalRoot[] = "/sys/class/thermal";
+constexpr char kBatteryTempPath[] = "/sys/class/power_supply/battery/temp";
+
+constexpr const char* kSocZonePrefixes[] = {"cpu-", "cpuss-", "gpuss-"};
+
+struct ThermalZones {
+  std::string battery;
+  std::vector<std::string> soc;
+};
+
 
 constexpr const char* kCurrentNowPaths[] = {
     "/sys/class/power_supply/battery/current_now",
@@ -118,6 +131,37 @@ std::vector<int> ParseCpuList(std::string list) {
   return cpus;
 }
 
+ThermalZones ResolveThermalZones() {
+  ThermalZones zones;
+  DIR* dir = opendir(kThermalRoot);
+  if (dir == nullptr) return zones;
+  while (dirent* entry = readdir(dir)) {
+    const std::string name = entry->d_name;
+    if (name.rfind("thermal_zone", 0) != 0) continue;
+    const std::string base = std::string(kThermalRoot) + "/" + name;
+    const auto type = ReadTrimmed(base + "/type");
+    if (!type) continue;
+    if (*type == "battery") {
+      zones.battery = base + "/temp";
+      continue;
+    }
+    for (const char* prefix : kSocZonePrefixes) {
+      if (type->rfind(prefix, 0) == 0) {
+        zones.soc.push_back(base + "/temp");
+        break;
+      }
+    }
+  }
+  closedir(dir);
+  return zones;
+}
+
+std::optional<int> NormalizeCelsius(long long raw) {
+  const long long c = std::llabs(raw) >= 1000 ? raw / 1000 : raw;
+  if (c <= 0 || c > 150) return std::nullopt;
+  return static_cast<int>(c);
+}
+
 }  // namespace
 
 std::optional<long long> OverlayDataStore::ReadInt(const std::string& path) {
@@ -136,6 +180,55 @@ std::optional<long long> OverlayDataStore::ReadBatteryCurrentMa() {
       }
       const long long ma = *reports_microamps ? *raw / 1000 : *raw;
       return std::llabs(ma);
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<std::pair<long long, int>> OverlayDataStore::ReadAdreno() {
+  static const bool available = access(kAdrenoRoot, F_OK) == 0;
+  if (!available) return std::nullopt;
+
+  const std::string root = kAdrenoRoot;
+  auto freq_hz = ReadInt(root + "/gpuclk");
+  if (!freq_hz) freq_hz = ReadInt(root + "/devfreq/cur_freq");
+  if (!freq_hz) return std::nullopt;
+
+  int busy = -1;
+  if (const auto raw = ReadTrimmed(root + "/gpu_busy_percentage")) {
+    busy = std::atoi(raw->c_str());
+  }
+  if (busy < 0) return std::nullopt;
+  return std::make_pair(*freq_hz / 1000000, std::min(busy, 100));
+}
+
+std::optional<int> OverlayDataStore::ReadSocTempC() {
+  static const ThermalZones zones = ResolveThermalZones();
+
+  std::optional<int> hottest;
+  for (const std::string& path : zones.soc) {
+    const auto raw = ReadInt(path);
+    if (!raw) continue;
+    const auto c = NormalizeCelsius(*raw);
+    if (c && (!hottest || *c > *hottest)) hottest = c;
+  }
+  return hottest;
+}
+
+std::optional<int> OverlayDataStore::ReadBatteryTempC() {
+  static const ThermalZones zones = ResolveThermalZones();
+  static const bool has_power_supply_temp =
+      access(kBatteryTempPath, F_OK) == 0;
+
+  if (!zones.battery.empty()) {
+    if (const auto raw = ReadInt(zones.battery)) {
+      if (const auto c = NormalizeCelsius(*raw)) return c;
+    }
+  }
+  if (has_power_supply_temp) {
+    if (const auto raw = ReadInt(kBatteryTempPath)) {
+      const long long c = *raw / 10;
+      if (c > 0 && c <= 150) return static_cast<int>(c);
     }
   }
   return std::nullopt;
@@ -195,6 +288,19 @@ std::vector<OverlayRow> OverlayDataStore::CollectRows() {
     }
   }
   if (consumed_interval || prev_stat.empty()) prev_stat = now_stat;
+
+  if (const auto gpu = ReadAdreno()) {
+    rows.push_back({"adreno",
+                    {std::to_string(gpu->first) + " MHz",
+                     std::to_string(gpu->second) + "%"}});
+  }
+
+  if (const auto c = ReadSocTempC()) {
+    rows.push_back({"soc_temp", {std::to_string(*c) + "  °C", ""}});
+  }
+  if (const auto c = ReadBatteryTempC()) {
+    rows.push_back({"batt_temp", {std::to_string(*c) + "  °C", ""}});
+  }
 
   const auto current_ma = ReadBatteryCurrentMa();
   const auto level_pct = ReadBatteryLevelPct();
