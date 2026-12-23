@@ -20,10 +20,13 @@ import android.os.IBinder;
 import android.os.RemoteException;
 import android.util.Log;
 
+import java.util.concurrent.CountDownLatch;
+
 final class DaemonCallbackRegistrar {
 
     private static final String TAG = "EncoreTweaks";
     private static final long RETRY_DELAY_MS = 2000;
+    private static final long MAX_RETRY_DELAY_MS = 30_000;
 
     private DaemonCallbackRegistrar() {
     }
@@ -43,7 +46,7 @@ final class DaemonCallbackRegistrar {
             } catch (Throwable t) {
                 Log.e(TAG, "daemon callback registration loop failed, retrying", t);
             }
-            sleep();
+            sleep(RETRY_DELAY_MS);
         }
     }
 
@@ -51,45 +54,36 @@ final class DaemonCallbackRegistrar {
         IEncoreDaemon daemon = waitForDaemon();
         daemon.registerZygiskCallback(new ZygiskCallbackImpl());
         Log.i(TAG, "registered callback with encore_daemon");
+        PowerSaveReporter.report();
 
         waitForDeath(daemon.asBinder());
     }
 
     private static IEncoreDaemon waitForDaemon() {
         IEncoreDaemon daemon;
+        long delayMs = RETRY_DELAY_MS;
         while ((daemon = DaemonServiceClient.get()) == null) {
-            sleep();
+            sleep(delayMs);
+            delayMs = Math.min(delayMs * 2, MAX_RETRY_DELAY_MS);
         }
         return daemon;
     }
 
     private static void waitForDeath(IBinder binder) {
-        final Object lock = new Object();
-        IBinder.DeathRecipient recipient = () -> {
-            synchronized (lock) {
-                lock.notifyAll();
-            }
-        };
+        final CountDownLatch died = new CountDownLatch(1);
         try {
-            binder.linkToDeath(recipient, 0);
+            binder.linkToDeath(died::countDown, 0);
+            died.await();
         } catch (RemoteException e) {
-            return;
-        }
-        synchronized (lock) {
-            while (binder.isBinderAlive()) {
-                try {
-                    lock.wait(5000);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
-                }
-            }
+            Log.w(TAG, "daemon died before linkToDeath", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 
-    private static void sleep() {
+    private static void sleep(long delayMs) {
         try {
-            Thread.sleep(RETRY_DELAY_MS);
+            Thread.sleep(delayMs);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

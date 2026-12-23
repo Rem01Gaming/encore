@@ -52,6 +52,7 @@ final class OverlaySettingObserver {
                     Context ctx = ToastNotification.getApplicationContextOrNull();
                     if (ctx != null && Looper.getMainLooper() != null) {
                         attach(ctx);
+                        PowerSaveReporter.attach(ctx);
                         return;
                     }
                     Thread.sleep(500);

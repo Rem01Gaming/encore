@@ -36,6 +36,7 @@ class DaemonService {
     std::function<std::string()> get_status_json;
     std::function<bool()> reload_config;
     std::function<std::string()> get_overlay_data;
+    std::function<void(bool)> on_power_save_changed;
   };
 
   static DaemonService& Get();

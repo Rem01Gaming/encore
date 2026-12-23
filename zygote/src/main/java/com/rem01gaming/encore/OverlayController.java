@@ -16,14 +16,18 @@
 
 package com.rem01gaming.encore;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.PixelFormat;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
-import android.util.Log;
 
 final class OverlayController {
 
@@ -33,7 +37,17 @@ final class OverlayController {
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private OverlayView mView;
     private Thread mPollThread;
-    private volatile boolean mRunning;
+    private boolean mRunning;
+    private final BroadcastReceiver mScreenReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
+                startPolling();
+            } else {
+                stopPolling();
+            }
+        }
+    };
 
     void start(Context context) {
         if (mRunning) return;
@@ -60,8 +74,36 @@ final class OverlayController {
             throw t;
         }
 
+        IntentFilter filter = new IntentFilter(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
+        context.registerReceiver(mScreenReceiver, filter);
+        PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+        if (power.isInteractive()) startPolling();
+        Log.i(TAG, "overlay started");
+    }
+
+    void stop() {
+        if (!mRunning) return;
+        mRunning = false;
+        stopPolling();
+        if (mView != null) {
+            try {
+                mView.getContext().unregisterReceiver(mScreenReceiver);
+                WindowManager wm = (WindowManager) mView.getContext()
+                        .getSystemService(Context.WINDOW_SERVICE);
+                wm.removeView(mView);
+            } catch (Throwable t) {
+                Log.w(TAG, "failed to remove overlay view", t);
+            }
+            mView = null;
+        }
+        Log.i(TAG, "overlay stopped");
+    }
+
+    private void startPolling() {
+        if (mPollThread != null) return;
         mPollThread = new Thread(() -> {
-            while (mRunning) {
+            while (!Thread.currentThread().isInterrupted()) {
                 final String data = pollDaemon();
                 if (data != null) {
                     mMainHandler.post(() -> {
@@ -76,27 +118,12 @@ final class OverlayController {
             }
         }, "encore-overlay-poller");
         mPollThread.start();
-        Log.i(TAG, "overlay started");
     }
 
-    void stop() {
-        if (!mRunning) return;
-        mRunning = false;
-        if (mPollThread != null) {
-            mPollThread.interrupt();
-            mPollThread = null;
-        }
-        if (mView != null) {
-            try {
-                WindowManager wm = (WindowManager) mView.getContext()
-                        .getSystemService(Context.WINDOW_SERVICE);
-                wm.removeView(mView);
-            } catch (Throwable t) {
-                Log.w(TAG, "failed to remove overlay view", t);
-            }
-            mView = null;
-        }
-        Log.i(TAG, "overlay stopped");
+    private void stopPolling() {
+        if (mPollThread == null) return;
+        mPollThread.interrupt();
+        mPollThread = null;
     }
 
     private static String pollDaemon() {

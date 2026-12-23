@@ -42,6 +42,7 @@ enum class Code : uint32_t {
   kGetStatusJson,
   kGetOverlayData,
   kReloadConfig,
+  kOnPowerSaveChanged,
 };
 
 enum class ZygiskCallbackCode : uint32_t {
@@ -143,6 +144,14 @@ binder_status_t OnTransact(AIBinder* binder, transaction_code_t code,
         LOGE_TAG(kTag, "ReloadConfig: callback reported failure");
       }
       WriteStatusOk(out);
+      return STATUS_OK;
+    }
+    case Code::kOnPowerSaveChanged: {
+      bool enabled = false;
+      if (AParcel_readBool(in, &enabled) != STATUS_OK) return STATUS_BAD_VALUE;
+      if (callbacks.on_power_save_changed) {
+        callbacks.on_power_save_changed(enabled);
+      }
       return STATUS_OK;
     }
     case Code::kRegisterZygiskCallback: {

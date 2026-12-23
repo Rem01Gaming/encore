@@ -24,4 +24,5 @@ interface IEncoreDaemon {
     String getStatusJson();
     String getOverlayData();
     void reloadConfig();
+    oneway void onPowerSaveChanged(boolean enabled);
 }

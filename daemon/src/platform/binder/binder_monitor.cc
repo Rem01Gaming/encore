@@ -18,11 +18,11 @@
 
 #include <unistd.h>
 
-#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <cstddef>
 #include <cstring>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -116,9 +116,7 @@ struct BinderMonitorState {
   bool power_save_last_state = false;
   bool is_miui = false;
 
-  std::thread power_save_poll_thread;
-  std::atomic<bool> stop_power_save_polling{false};
-  std::atomic<bool> screen_interactive{true};
+  std::mutex power_save_mutex;
 
   uint32_t GetCode(TxCode code) const {
     auto it = tx_codes.find(code);
@@ -364,34 +362,10 @@ static binder_status_t DisplayCallbackTransact(AIBinder*, uint32_t code,
   bool current = QueryIsInteractive();
   if (current != g_state.display_last_state) {
     g_state.display_last_state = current;
-    g_state.screen_interactive = current;
-    // Capture battery saver state at the moment of doze and refresh it on
-    // wake so changes made while the screen was off are not missed.
-    bool power_save = QueryIsPowerSaveMode();
-    if (power_save != g_state.power_save_last_state) {
-      g_state.power_save_last_state = power_save;
-      if (g_state.power_save_callback) {
-        g_state.power_save_callback(power_save);
-      }
-    }
+    BinderMonitor::Get().UpdatePowerSave(QueryIsPowerSaveMode());
     if (g_state.display_callback) g_state.display_callback(current);
   }
   return STATUS_OK;
-}
-
-static void PollPowerSave() {
-  while (!g_state.stop_power_save_polling) {
-    if (g_state.screen_interactive) {
-      bool current = QueryIsPowerSaveMode();
-      if (current != g_state.power_save_last_state) {
-        g_state.power_save_last_state = current;
-        if (g_state.power_save_callback) {
-          g_state.power_save_callback(current);
-        }
-      }
-    }
-    std::this_thread::sleep_for(std::chrono::milliseconds(1000));
-  }
 }
 
 // =============================================================================
@@ -401,13 +375,6 @@ static void PollPowerSave() {
 BinderMonitor& BinderMonitor::Get() {
   static BinderMonitor instance;
   return instance;
-}
-
-BinderMonitor::~BinderMonitor() {
-  g_state.stop_power_save_polling = true;
-  if (g_state.power_save_poll_thread.joinable()) {
-    g_state.power_save_poll_thread.join();
-  }
 }
 
 bool BinderMonitor::Initialize() {
@@ -532,7 +499,6 @@ bool BinderMonitor::Initialize() {
   }
 
   g_state.display_last_state = QueryIsInteractive();
-  g_state.screen_interactive = g_state.display_last_state;
   if (g_state.display_callback)
     g_state.display_callback(g_state.display_last_state);
 
@@ -559,14 +525,7 @@ bool BinderMonitor::Initialize() {
     }
   }
 
-  // Initialize Power Save state and start polling thread
-  g_state.power_save_last_state = QueryIsPowerSaveMode();
-  if (g_state.power_save_callback) {
-    g_state.power_save_callback(g_state.power_save_last_state);
-  }
-
-  g_state.stop_power_save_polling = false;
-  g_state.power_save_poll_thread = std::thread(PollPowerSave);
+  UpdatePowerSave(QueryIsPowerSaveMode());
 
   ABinderProcess_startThreadPool();
   LOGI_TAG("BinderMonitor", "BinderMonitor initialized");
@@ -582,20 +541,30 @@ void BinderMonitor::SetDisplayStateCallback(DisplayStateCallback callback) {
   g_state.display_callback = std::move(callback);
 }
 
+/**
+ * Sets the battery saver listener and replays the current state, so that a
+ * change received before registration is not lost.
+ *
+ * @param callback listener for battery saver changes
+ */
 void BinderMonitor::SetPowerSaveCallback(PowerSaveCallback callback) {
+  std::lock_guard<std::mutex> lock(g_state.power_save_mutex);
   g_state.power_save_callback = std::move(callback);
+  if (g_state.power_save_callback) {
+    g_state.power_save_callback(g_state.power_save_last_state);
+  }
+}
+
+void BinderMonitor::UpdatePowerSave(bool power_save) {
+  std::lock_guard<std::mutex> lock(g_state.power_save_mutex);
+  if (power_save == g_state.power_save_last_state) return;
+  g_state.power_save_last_state = power_save;
+  if (g_state.power_save_callback) g_state.power_save_callback(power_save);
 }
 
 bool BinderMonitor::IsPowerSave() {
-  if (!g_state.power_binder) {
-    LOGE_TAG("BinderMonitor",
-             "isPowerSave called before successful initialize()");
-    return false;
-  }
-  uint32_t tx = g_state.GetCode(TxCode::kIsPowerSaveMode);
-  if (!tx) return false;
-  return TransactReadInt32(g_state.power_binder, tx, "android.os.IPowerManager",
-                           0) != 0;
+  std::lock_guard<std::mutex> lock(g_state.power_save_mutex);
+  return g_state.power_save_last_state;
 }
 
 int32_t BinderMonitor::GetZenMode() {

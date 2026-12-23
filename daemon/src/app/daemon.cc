@@ -52,6 +52,8 @@ Daemon::Daemon()
       .get_status_json = [this] { return controller_.GetStatusJson(); },
       .reload_config = [this] { return config_.Reload(); },
       .get_overlay_data = [] { return OverlayDataStore::GetOverlayJson(); },
+      .on_power_save_changed =
+          [](bool enabled) { BinderMonitor::Get().UpdatePowerSave(enabled); },
   });
 }
 

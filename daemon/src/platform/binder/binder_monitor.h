@@ -39,12 +39,12 @@ class BinderMonitor {
   static BinderMonitor& Get();
   BinderMonitor(const BinderMonitor&) = delete;
   BinderMonitor& operator=(const BinderMonitor&) = delete;
-  ~BinderMonitor();
 
   bool Initialize();
   void SetProcessObserverCallbacks(ProcessObserverCallbacks callbacks);
   void SetDisplayStateCallback(DisplayStateCallback callback);
   void SetPowerSaveCallback(PowerSaveCallback callback);
+  void UpdatePowerSave(bool power_save);
   bool IsPowerSave();
   int32_t GetZenMode();
   std::string GetPackageNameForUid(int32_t uid);
