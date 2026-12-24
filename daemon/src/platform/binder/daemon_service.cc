@@ -56,7 +56,7 @@ constexpr uid_t kAidSystem = 1000;
 constexpr uid_t kFirstApplicationUid = 10000;
 constexpr uid_t kUnknownUid = static_cast<uid_t>(-1);
 constexpr char kSystemUiPackage[] = "com.android.systemui";
-constexpr char kDataDir[] = "/data/data/";
+constexpr char kDataDir[] = "/data/user_de/0/";
 
 uid_t LookupPackageUid(const std::string& package) {
   struct stat st;
