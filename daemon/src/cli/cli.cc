@@ -26,6 +26,7 @@
 
 #include "app/daemon.h"
 #include "data/game_registry.h"
+#include "platform/input/volume_key.h"
 #include "util/paths.h"
 
 namespace encore {
@@ -95,6 +96,18 @@ int RunCheckGamelist() {
   return EXIT_SUCCESS;
 }
 
+int RunVolumeKeySelector() {
+  switch (WaitForVolumeKey()) {
+    case VolumeKey::kVolumeUp:
+      return 0;
+    case VolumeKey::kVolumeDown:
+      return 1;
+    case VolumeKey::kNone:
+    default:
+      return EXIT_FAILURE;
+  }
+}
+
 void PrintUsage(const std::string& program) {
   std::cout << "Encore Tweaks CLI\n\n"
             << "Usage: " << program << " <COMMAND> [OPTIONS]\n\n"
@@ -102,6 +115,7 @@ void PrintUsage(const std::string& program) {
             << "  daemon               Start Encore Tweaks daemon\n"
             << "  setup_gamelist       Setup initial gamelist from base file\n"
             << "  check_gamelist       Validate gamelist file\n"
+            << "  volume_key_selector  Wait for a volume key press (0=up, 1=down)\n"
             << "  version              Show version information\n"
             << "\nGlobal Options:\n"
             << "  -h, --help           Show this help message\n"
@@ -125,6 +139,15 @@ void PrintSetupGamelistHelp(const std::string& program) {
 void PrintCheckGamelistHelp(const std::string& program) {
   std::cout << "Usage: " << program << " check_gamelist\n\n"
             << "Validate the gamelist file and print registered games count.\n";
+}
+
+void PrintVolumeKeySelectorHelp(const std::string& program) {
+  std::cout << "Usage: " << program << " volume_key_selector\n\n"
+            << "Wait for a volume key press and return its selection.\n\n"
+            << "Exit codes:\n"
+            << "  0    Volume Up pressed\n"
+            << "  1    Volume Down pressed\n"
+            << "  >1   Failed to read input devices\n";
 }
 
 }  // namespace
@@ -175,7 +198,16 @@ int Main(int argc, char* argv[]) {
       PrintSetupGamelistHelp(program);
       return EXIT_FAILURE;
     }
+   
     return RunSetupGamelist(argv[2]);
+  }
+
+  if (command == "volume_key_selector") {
+    if (wants_help) {
+      PrintVolumeKeySelectorHelp(program);
+      return EXIT_SUCCESS;
+    }
+    return RunVolumeKeySelector();
   }
 
   if (command == "check_gamelist") {

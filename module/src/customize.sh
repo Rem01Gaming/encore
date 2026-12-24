@@ -126,6 +126,12 @@ recognize_soc() {
 	esac
 }
 
+# Vol up   = ret 0
+# Vol down = ret 1
+volume_key_selector() {
+	"$MODPATH/bin/encored" volume_key_selector
+}
+
 generate_gamelist() {
   extract "$ZIPFILE" 'gamelist.txt' "$MODULE_CONFIG"
   "$MODPATH/bin/encored" setup_gamelist "$MODULE_CONFIG/gamelist.txt"

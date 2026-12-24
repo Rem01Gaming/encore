@@ -1,1 +1,1 @@
-encore_add_library(encore_cli DEPS encore_app encore_data encore_util)
+encore_add_library(encore_cli DEPS encore_app encore_data encore_platform encore_util)

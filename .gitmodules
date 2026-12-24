@@ -4,3 +4,6 @@
 [submodule "daemon/third_party/rapidjson"]
 	path = daemon/third_party/rapidjson
 	url = https://github.com/Tencent/rapidjson.git
+[submodule "daemon/third_party/encore_fas"]
+	path = daemon/third_party/encore_fas
+	url = https://github.com/rem01project/encore_fas.git
