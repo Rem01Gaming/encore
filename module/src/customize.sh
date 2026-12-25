@@ -126,6 +126,12 @@ recognize_soc() {
 	esac
 }
 
+# Vol up   = ret 0
+# Vol down = ret 1
+volume_key_selector() {
+	"$MODPATH/bin/encored" volume_key_selector
+}
+
 generate_gamelist() {
   extract "$ZIPFILE" 'gamelist.txt' "$MODULE_CONFIG"
   "$MODPATH/bin/encored" setup_gamelist "$MODULE_CONFIG/gamelist.txt"
@@ -152,6 +158,7 @@ extract "$ZIPFILE" 'service.sh' "$MODPATH"
 extract "$ZIPFILE" 'uninstall.sh' "$MODPATH"
 extract "$ZIPFILE" 'action.sh' "$MODPATH"
 extract "$ZIPFILE" 'cleanup.sh' "$MODPATH"
+extract "$ZIPFILE" 'sepolicy.rule' "$MODPATH"
 extract "$ZIPFILE" 'bin/encore_profiler' "$MODPATH"
 extract "$ZIPFILE" 'bin/encore_utility' "$MODPATH"
 cp "$MODPATH/module.prop" "$MODPATH/module.prop.orig"

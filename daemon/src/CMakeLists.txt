@@ -1,43 +1,12 @@
-cmake_minimum_required(VERSION 3.22)
-project(encore LANGUAGES CXX)
+add_subdirectory(util)
+add_subdirectory(core)
+add_subdirectory(data)
+add_subdirectory(platform)
+add_subdirectory(tweaks)
+add_subdirectory(app)
+add_subdirectory(cli)
 
-list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
-include(CheckPIESupported)
-include(EncoreModule)
-
-set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-
-check_pie_supported(LANGUAGES CXX)
-set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-
-set(CMAKE_CXX_FLAGS_RELEASE "-O2 -DNDEBUG")
-set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O2 -DNDEBUG")
-
-add_compile_options(
-    -fexceptions
-    -Wpedantic -Wall -Wextra -Werror -Wformat -Wuninitialized)
-
-set(ENCORE_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/include")
-
-add_subdirectory(external)
-add_subdirectory(base)
-
-file(GLOB ENCORED_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
-add_executable(libencored.so ${ENCORED_SOURCES})
-
-target_include_directories(libencored.so PRIVATE "${ENCORE_INCLUDE_DIR}")
-target_link_libraries(libencored.so PRIVATE
-    rapidjson
-    spdlog
-    InotifyWatcher
-    GameRegistry
-    EncoreUtility
-    DeviceInfo
-    BinderNDK
-    BinderMonitor
-    EncoreBridge)
-
+add_executable(libencored.so main.cc)
+target_link_libraries(libencored.so PRIVATE encore_cli)
 target_compile_options(libencored.so PRIVATE -flto)
 target_link_options(libencored.so PRIVATE -flto)

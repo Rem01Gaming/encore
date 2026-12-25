@@ -1,6 +1,9 @@
-[submodule "daemon/src/external/spdlog"]
-	path = daemon/src/external/spdlog
+[submodule "daemon/third_party/spdlog"]
+	path = daemon/third_party/spdlog
 	url = https://github.com/gabime/spdlog.git
-[submodule "daemon/src/external/rapidjson"]
-	path = daemon/src/external/rapidjson
+[submodule "daemon/third_party/rapidjson"]
+	path = daemon/third_party/rapidjson
 	url = https://github.com/Tencent/rapidjson.git
+[submodule "daemon/third_party/encore_fas"]
+	path = daemon/third_party/encore_fas
+	url = https://github.com/rem01project/encore_fas.git

@@ -1,0 +1,4 @@
+allow system_app default_android_service service_manager find
+allow systemui_app default_android_service service_manager find
+allow platform_app default_android_service service_manager find
+allow system_server default_android_service service_manager find

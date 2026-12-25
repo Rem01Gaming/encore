@@ -1,1 +1,0 @@
-encore_add_library(BinderNDK)

@@ -1,0 +1,1 @@
+encore_add_library(encore_data DEPS encore_core encore_util rapidjson)

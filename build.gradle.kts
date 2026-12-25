@@ -39,7 +39,11 @@ extra.set("androidCmakeVersion", androidCmakeVersion)
 
 tasks.register<Delete>("clean") {
     description = "Clear out build artifacts"
-    delete(layout.buildDirectory)
+    delete(
+        layout.buildDirectory,
+        layout.projectDirectory.dir("webui/node_modules"),
+        layout.projectDirectory.dir("webui/dist"),
+    )
 }
 
 subprojects {

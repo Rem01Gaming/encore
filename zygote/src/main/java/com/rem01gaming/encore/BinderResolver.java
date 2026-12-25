@@ -19,7 +19,6 @@ package com.rem01gaming.encore;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 
-/** RESOLVE command: reads a static int constant, e.g. a binder TRANSACTION_* code. */
 public final class BinderResolver {
 
     private BinderResolver() {

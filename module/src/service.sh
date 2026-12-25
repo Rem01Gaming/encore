@@ -82,5 +82,9 @@ if [ -f "$ENABLE_PPM" ]; then
 	echo 1 >"$ENABLE_PPM"
 fi
 
+# late-service can run twice for some reason
+# kill previous daemon
+kill $(pidof encored)
+
 # Start Encore Daemon
 "$MODDIR/bin/encored" daemon
