@@ -182,6 +182,10 @@ binder_status_t OnTransact(AIBinder* binder, transaction_code_t code,
 
 }  // namespace
 
+void* DaemonService::CookieFor(uintptr_t generation) {
+  return reinterpret_cast<void*>(generation);
+}
+
 DaemonService& DaemonService::Get() {
   static DaemonService instance;
   return instance;
@@ -190,7 +194,8 @@ DaemonService& DaemonService::Get() {
 DaemonService::~DaemonService() {
   std::lock_guard<std::mutex> lock(callback_mutex_);
   if (callback_) {
-    AIBinder_unlinkToDeath(callback_, callback_death_recipient_, nullptr);
+    AIBinder_unlinkToDeath(callback_, callback_death_recipient_,
+                           CookieFor(callback_generation_));
     AIBinder_decStrong(callback_);
     callback_ = nullptr;
   }
@@ -221,6 +226,13 @@ bool DaemonService::Start() {
     return false;
   }
 
+  callback_death_recipient_ =
+      AIBinder_DeathRecipient_new(&DaemonService::OnCallbackDied);
+  if (!callback_death_recipient_) {
+    LOGE_TAG(kTag, "AIBinder_DeathRecipient_new failed");
+    return false;
+  }
+
   const binder_status_t status =
       AServiceManager_addService(binder_, kServiceName);
   if (status != STATUS_OK) {
@@ -228,9 +240,6 @@ bool DaemonService::Start() {
              kServiceName, status);
     return false;
   }
-
-  callback_death_recipient_ =
-      AIBinder_DeathRecipient_new(&DaemonService::OnCallbackDied);
 
   LOGI_TAG(kTag, "Registered '{}' with servicemanager", kServiceName);
   return true;
@@ -245,18 +254,33 @@ bool DaemonService::SetZygiskCallback(AIBinder* callback) {
 
   std::lock_guard<std::mutex> lock(callback_mutex_);
   if (callback_) {
-    AIBinder_unlinkToDeath(callback_, callback_death_recipient_, nullptr);
+    AIBinder_unlinkToDeath(callback_, callback_death_recipient_,
+                           CookieFor(callback_generation_));
     AIBinder_decStrong(callback_);
+    callback_ = nullptr;
+  }
+
+  ++callback_generation_;
+  const binder_status_t status = AIBinder_linkToDeath(
+      callback, callback_death_recipient_, CookieFor(callback_generation_));
+  if (status != STATUS_OK) {
+    LOGE_TAG(kTag, "linkToDeath failed, status={}", status);
+    AIBinder_decStrong(callback);
+    return false;
   }
   callback_ = callback;
-  AIBinder_linkToDeath(callback_, callback_death_recipient_, nullptr);
   callback_cv_.notify_all();
   return true;
 }
 
-void DaemonService::OnCallbackDied(void*) {
+void DaemonService::OnCallbackDied(void* cookie) {
   auto& self = DaemonService::Get();
   std::lock_guard<std::mutex> lock(self.callback_mutex_);
+  if (cookie != CookieFor(self.callback_generation_)) {
+    LOGD_TAG(kTag, "Ignoring death notice for a replaced Zygisk callback");
+    return;
+  }
+
   LOGW_TAG(kTag, "Zygisk callback died (does systemui restarted?)");
   if (self.callback_) {
     AIBinder_decStrong(self.callback_);

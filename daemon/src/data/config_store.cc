@@ -30,6 +30,11 @@
 namespace encore {
 
 bool ConfigStore::LoadConfig(const std::string& config_path) {
+  return Load(config_path, /*reset_if_invalid=*/true);
+}
+
+bool ConfigStore::Load(const std::string& config_path, bool reset_if_invalid) {
+  std::lock_guard<std::mutex> load_lock(load_mutex_);
   {
     std::lock_guard<std::mutex> lock(mutex_);
     config_path_ = config_path;
@@ -53,7 +58,7 @@ bool ConfigStore::LoadConfig(const std::string& config_path) {
     LOGE_TAG("ConfigStore", "Parse error: {} (Offset: {})",
              rapidjson::GetParseError_En(doc.GetParseError()),
              doc.GetErrorOffset());
-    return CreateDefaultConfig();
+    return reset_if_invalid && CreateDefaultConfig();
   }
 
   if (!doc.IsObject()) {
@@ -100,15 +105,23 @@ bool ConfigStore::SaveConfig(const std::string& config_path) {
   writer.SetIndent(' ', 2);
   doc.Accept(writer);
 
-  FILE* fp = fopen(config_path.c_str(), "wb");
+  const std::string temp_path = config_path + ".tmp";
+  FILE* fp = fopen(temp_path.c_str(), "wb");
   if (!fp) {
     LOGE_TAG("ConfigStore", "Failed to open config file for writing: {}",
              config_path);
     return false;
   }
 
-  fwrite(buffer.GetString(), 1, buffer.GetSize(), fp);
-  fclose(fp);
+  const bool written =
+      fwrite(buffer.GetString(), 1, buffer.GetSize(), fp) == buffer.GetSize();
+  const bool closed = fclose(fp) == 0;
+  if (!written || !closed ||
+      std::rename(temp_path.c_str(), config_path.c_str()) != 0) {
+    LOGE_TAG("ConfigStore", "Failed to save config file: {}", config_path);
+    std::remove(temp_path.c_str());
+    return false;
+  }
 
   LOGI_TAG("ConfigStore", "Configuration saved to {}", config_path);
   return true;
@@ -144,7 +157,9 @@ std::string ConfigStore::GetConfigPath() const {
   return config_path_;
 }
 
-bool ConfigStore::Reload() { return LoadConfig(config_path_); }
+bool ConfigStore::Reload() {
+  return Load(GetConfigPath(), /*reset_if_invalid=*/false);
+}
 
 std::string ConfigStore::ReadDefaultCpuGovernor() const {
   // Fallback governor

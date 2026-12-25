@@ -110,14 +110,9 @@ void Daemon::RunMainLoop() {
   }
 
   BinderMonitor& binder = BinderMonitor::Get();
-  if (!binder.Initialize()) {
-    Fail("Failed to initialize BinderMonitor",
-         "Failed to initialize BinderMonitor");
-    return;
-  }
 
-  controller_.Initialize(binder.IsPowerSave());
-
+  // Handlers must be set before Initialize() registers the observers: the
+  // thread pool is already running, so events can arrive immediately.
   ProcessObserverCallbacks callbacks;
   callbacks.on_foreground_activities_changed =
       [this, &binder](int32_t pid, int32_t uid, bool foreground) {
@@ -133,6 +128,15 @@ void Daemon::RunMainLoop() {
   binder.SetProcessObserverCallbacks(std::move(callbacks));
   binder.SetDisplayStateCallback(
       [this](bool interactive) { controller_.OnScreenChanged(interactive); });
+
+  if (!binder.Initialize()) {
+    Fail("Failed to initialize BinderMonitor",
+         "Failed to initialize BinderMonitor");
+    return;
+  }
+
+  controller_.Initialize(binder.IsPowerSave());
+
   binder.SetPowerSaveCallback([this](bool power_save) {
     controller_.OnBatterySaverChanged(power_save);
   });

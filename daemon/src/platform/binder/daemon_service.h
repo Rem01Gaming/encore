@@ -19,6 +19,7 @@
 
 #include <chrono>
 #include <condition_variable>
+#include <cstdint>
 #include <functional>
 #include <mutex>
 #include <optional>
@@ -75,6 +76,9 @@ class DaemonService {
   std::condition_variable callback_cv_;
   AIBinder* callback_ = nullptr;
   AIBinder_DeathRecipient* callback_death_recipient_ = nullptr;
+  uintptr_t callback_generation_ = 0;
+
+  static void* CookieFor(uintptr_t generation);
 
   static void OnCallbackDied(void* cookie);
 };

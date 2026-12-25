@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -117,6 +118,9 @@ struct BinderMonitorState {
   bool is_miui = false;
 
   std::mutex power_save_mutex;
+  uint64_t power_save_reports = 0;
+
+  std::mutex display_mutex;
 
   uint32_t GetCode(TxCode code) const {
     auto it = tx_codes.find(code);
@@ -181,10 +185,6 @@ static bool StringAllocator(void* data, int32_t size, char** out) {
   return true;
 }
 
-/**
- * @brief Executes a binder transaction and reads back a single int32 reply
- * value.
- */
 static int32_t TransactReadInt32(AIBinder* binder, uint32_t tx,
                                  const char* if_token, int32_t on_error = -1) {
   AParcel *in = nullptr, *out = nullptr;
@@ -296,12 +296,14 @@ static bool QueryIsInteractive() {
                            "android.os.IPowerManager", 0) != 0;
 }
 
-static bool QueryIsPowerSaveMode() {
+static std::optional<bool> QueryIsPowerSaveMode() {
   if (!g_state.is_miui) {
     // This will return false everytime on MIUI/HOS
-    return TransactReadInt32(g_state.power_binder,
-                             g_state.GetCode(TxCode::kIsPowerSaveMode),
-                             "android.os.IPowerManager", 0) != 0;
+    const int32_t mode = TransactReadInt32(
+        g_state.power_binder, g_state.GetCode(TxCode::kIsPowerSaveMode),
+        "android.os.IPowerManager", -1);
+    if (mode < 0) return std::nullopt;
+    return mode != 0;
   }
 
   auto value =
@@ -309,9 +311,40 @@ static bool QueryIsPowerSaveMode() {
   if (!value) {
     LOGW_TAG("BinderMonitor",
              "Failed to read MIUI battery saver setting via Zygisk callback");
-    return false;
+    return std::nullopt;
   }
+
   return *value == "1";
+}
+
+static void SetPowerSaveLocked(bool power_save) {
+  if (power_save == g_state.power_save_last_state) return;
+  g_state.power_save_last_state = power_save;
+  if (g_state.power_save_callback) g_state.power_save_callback(power_save);
+}
+
+static void RefreshPowerSave() {
+  uint64_t reports_before;
+  {
+    std::lock_guard<std::mutex> lock(g_state.power_save_mutex);
+    reports_before = g_state.power_save_reports;
+  }
+
+  const std::optional<bool> power_save = QueryIsPowerSaveMode();
+
+  std::lock_guard<std::mutex> lock(g_state.power_save_mutex);
+  if (power_save && reports_before == g_state.power_save_reports) {
+    SetPowerSaveLocked(*power_save);
+  }
+}
+
+static void RefreshDisplayState() {
+  std::lock_guard<std::mutex> lock(g_state.display_mutex);
+  const bool current = QueryIsInteractive();
+  if (current == g_state.display_last_state) return;
+  g_state.display_last_state = current;
+  RefreshPowerSave();
+  if (g_state.display_callback) g_state.display_callback(current);
 }
 
 // =============================================================================
@@ -359,12 +392,7 @@ static binder_status_t DisplayCallbackTransact(AIBinder*, uint32_t code,
                                                const AParcel*, AParcel*) {
   if (code != g_state.GetCode(TxCode::kOnDisplayEvent))
     return STATUS_UNKNOWN_ERROR;
-  bool current = QueryIsInteractive();
-  if (current != g_state.display_last_state) {
-    g_state.display_last_state = current;
-    BinderMonitor::Get().UpdatePowerSave(QueryIsPowerSaveMode());
-    if (g_state.display_callback) g_state.display_callback(current);
-  }
+  RefreshDisplayState();
   return STATUS_OK;
 }
 
@@ -498,9 +526,12 @@ bool BinderMonitor::Initialize() {
     return false;
   }
 
-  g_state.display_last_state = QueryIsInteractive();
-  if (g_state.display_callback)
-    g_state.display_callback(g_state.display_last_state);
+  {
+    std::lock_guard<std::mutex> lock(g_state.display_mutex);
+    g_state.display_last_state = QueryIsInteractive();
+    if (g_state.display_callback)
+      g_state.display_callback(g_state.display_last_state);
+  }
 
   {
     AParcel *in = nullptr, *out = nullptr;
@@ -525,7 +556,8 @@ bool BinderMonitor::Initialize() {
     }
   }
 
-  UpdatePowerSave(QueryIsPowerSaveMode());
+  RefreshDisplayState();
+  RefreshPowerSave();
 
   ABinderProcess_startThreadPool();
   LOGI_TAG("BinderMonitor", "BinderMonitor initialized");
@@ -541,12 +573,6 @@ void BinderMonitor::SetDisplayStateCallback(DisplayStateCallback callback) {
   g_state.display_callback = std::move(callback);
 }
 
-/**
- * Sets the battery saver listener and replays the current state, so that a
- * change received before registration is not lost.
- *
- * @param callback listener for battery saver changes
- */
 void BinderMonitor::SetPowerSaveCallback(PowerSaveCallback callback) {
   std::lock_guard<std::mutex> lock(g_state.power_save_mutex);
   g_state.power_save_callback = std::move(callback);
@@ -557,9 +583,8 @@ void BinderMonitor::SetPowerSaveCallback(PowerSaveCallback callback) {
 
 void BinderMonitor::UpdatePowerSave(bool power_save) {
   std::lock_guard<std::mutex> lock(g_state.power_save_mutex);
-  if (power_save == g_state.power_save_last_state) return;
-  g_state.power_save_last_state = power_save;
-  if (g_state.power_save_callback) g_state.power_save_callback(power_save);
+  ++g_state.power_save_reports;
+  SetPowerSaveLocked(power_save);
 }
 
 bool BinderMonitor::IsPowerSave() {

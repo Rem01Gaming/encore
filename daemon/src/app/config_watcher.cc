@@ -16,6 +16,8 @@
 
 #include "app/config_watcher.h"
 
+#include <unistd.h>
+
 #include <stdexcept>
 #include <utility>
 
@@ -49,12 +51,6 @@ InotifyWatcher::WatchReference ConfigWatcher::MakeReference(const char* path,
 
 bool ConfigWatcher::Start() {
   try {
-    if (!config_->LoadConfig()) {
-      LOGE_TAG("EncoreConfig", "Failed to load config file");
-      return false;
-    }
-    logging::SetLevel(config_->GetPreferences().log_level);
-
     if (!watcher_.AddFile(MakeReference(kGamelistFile, Target::kGamelist))) {
       LOGE_TAG("InotifyWatcher", "Failed to add gamelist watch");
       return false;
@@ -74,7 +70,17 @@ bool ConfigWatcher::Start() {
       return false;
     }
 
+    if (!config_->LoadConfig()) {
+      LOGE_TAG("EncoreConfig", "Failed to load config file");
+      return false;
+    }
+
+    logging::SetLevel(config_->GetPreferences().log_level);
+    games_->LoadFromJson(kGamelistFile);
+    mitigations_->LoadConfig();
+
     watcher_.Start();
+    if (access(kModuleUpdateFile, F_OK) == 0) OnModuleUpdateCreated();
     return true;
   } catch (const std::runtime_error& e) {
     LOGE_TAG("InotifyWatcher", "{}", e.what());
@@ -84,7 +90,7 @@ bool ConfigWatcher::Start() {
 
 void ConfigWatcher::OnEvent(const inotify_event* event, const std::string& path,
                             Target target) {
-  if (event->mask & IN_CLOSE_WRITE) {
+  if (event->mask & (IN_CLOSE_WRITE | IN_MOVED_TO)) {
     switch (target) {
       case Target::kGamelist:
         OnGamelistModified(path);

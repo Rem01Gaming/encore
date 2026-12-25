@@ -63,7 +63,6 @@ std::chrono::steady_clock::time_point ProfileController::DefaultClock() {
 
 void ProfileController::Initialize(bool battery_saver) {
   std::lock_guard<std::mutex> lock(mutex_);
-  screen_awake_ = true;
   battery_saver_ = battery_saver;
   prev_dnd_ = delegate_->IsDoNotDisturbEnabled();
   ready_ = true;

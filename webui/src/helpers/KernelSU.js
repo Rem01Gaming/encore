@@ -62,7 +62,10 @@ export async function writeFile(filePath, content) {
   }
 
   const escapedContent = content.replace(/'/g, "'\\''")
-  await exec(`echo '${escapedContent}' > "${filePath}"`)
+  const tempPath = `${filePath}.tmp.${Date.now()}`
+  await exec(
+    `echo '${escapedContent}' > "${tempPath}" && mv -f "${tempPath}" "${filePath}"`,
+  )
 }
 
 /**

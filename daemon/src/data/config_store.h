@@ -67,9 +67,11 @@ class ConfigStore {
 
  private:
   std::string ReadDefaultCpuGovernor() const;
+  bool Load(const std::string& config_path, bool reset_if_invalid);
   bool CreateDefaultConfig();
   bool ParseConfig(const rapidjson::Document& doc);
 
+  std::mutex load_mutex_;  // Held for a whole load
   mutable std::mutex mutex_;
   ConfigData config_;
   std::string config_path_ = kConfigFile;

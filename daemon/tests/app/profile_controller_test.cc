@@ -90,6 +90,18 @@ TEST_F(ProfileControllerTest, DoesNothingBeforeInitialize) {
   EXPECT_TRUE(delegate_.applied.empty());
 }
 
+// The initial screen state and foreground app arrive before Initialize().
+TEST_F(ProfileControllerTest, KeepsEventsReceivedBeforeInitialize) {
+  controller_.OnScreenChanged(false);
+  controller_.OnForegroundChanged(100, 1000, kGame, true);
+  Start();
+  ASSERT_EQ(delegate_.applied.size(), 1u);
+  EXPECT_NE(delegate_.applied[0].mode, Mode::kPerformance);
+
+  controller_.OnScreenChanged(true);
+  EXPECT_EQ(delegate_.applied.back().mode, Mode::kPerformance);
+}
+
 TEST_F(ProfileControllerTest, AppliesBalanceOnStart) {
   Start();
   ASSERT_EQ(delegate_.applied.size(), 1u);
