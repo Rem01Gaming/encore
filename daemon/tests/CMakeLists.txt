@@ -29,3 +29,6 @@ encore_add_test(app_test
 encore_add_test(tweaks_test
     SOURCES tweaks/overlay_layout_test.cc
     DEPS encore_tweaks)
+encore_add_test(cli_test
+    SOURCES cli/log_commands_test.cc
+    DEPS encore_cli)

@@ -25,6 +25,7 @@
 #include <string>
 
 #include "app/daemon.h"
+#include "cli/log_commands.h"
 #include "data/game_registry.h"
 #include "platform/input/volume_key.h"
 #include "util/paths.h"
@@ -109,19 +110,22 @@ int RunVolumeKeySelector() {
 }
 
 void PrintUsage(const std::string& program) {
-  std::cout << "Encore Tweaks CLI\n\n"
-            << "Usage: " << program << " <COMMAND> [OPTIONS]\n\n"
-            << "Commands:\n"
-            << "  daemon               Start Encore Tweaks daemon\n"
-            << "  setup_gamelist       Setup initial gamelist from base file\n"
-            << "  check_gamelist       Validate gamelist file\n"
-            << "  volume_key_selector  Wait for a volume key press (0=up, 1=down)\n"
-            << "  version              Show version information\n"
-            << "\nGlobal Options:\n"
-            << "  -h, --help           Show this help message\n"
-            << "  -V, --version        Show version information\n"
-            << "\nRun '" << program
-            << " <COMMAND> --help' for more information on a command.\n";
+  std::cout
+      << "Encore Tweaks CLI\n\n"
+      << "Usage: " << program << " <COMMAND> [OPTIONS]\n\n"
+      << "Commands:\n"
+      << "  daemon               Start Encore Tweaks daemon\n"
+      << "  setup_gamelist       Setup initial gamelist from base file\n"
+      << "  check_gamelist       Validate gamelist file\n"
+      << "  volume_key_selector  Wait for a volume key press (0=up, 1=down)\n"
+      << "  save_logs            Save logs and logcat to /sdcard/Download\n"
+      << "  view_log             Follow the daemon log\n"
+      << "  version              Show version information\n"
+      << "\nGlobal Options:\n"
+      << "  -h, --help           Show this help message\n"
+      << "  -V, --version        Show version information\n"
+      << "\nRun '" << program
+      << " <COMMAND> --help' for more information on a command.\n";
 }
 
 void PrintDaemonHelp(const std::string& program) {
@@ -148,6 +152,17 @@ void PrintVolumeKeySelectorHelp(const std::string& program) {
             << "  0    Volume Up pressed\n"
             << "  1    Volume Down pressed\n"
             << "  >1   Failed to read input devices\n";
+}
+
+void PrintSaveLogsHelp(const std::string& program) {
+  std::cout << "Usage: " << program << " save_logs\n\n"
+            << "Save the daemon log, logcat and pstore to an archive in\n"
+            << "/sdcard/Download and print its path.\n";
+}
+
+void PrintViewLogHelp(const std::string& program) {
+  std::cout << "Usage: " << program << " view_log\n\n"
+            << "Follow the daemon log. Press CTRL+C to exit.\n";
 }
 
 }  // namespace
@@ -198,7 +213,7 @@ int Main(int argc, char* argv[]) {
       PrintSetupGamelistHelp(program);
       return EXIT_FAILURE;
     }
-   
+
     return RunSetupGamelist(argv[2]);
   }
 
@@ -208,6 +223,22 @@ int Main(int argc, char* argv[]) {
       return EXIT_SUCCESS;
     }
     return RunVolumeKeySelector();
+  }
+
+  if (command == "save_logs") {
+    if (wants_help) {
+      PrintSaveLogsHelp(program);
+      return EXIT_SUCCESS;
+    }
+    return SaveLogs(GetModuleVersion());
+  }
+
+  if (command == "view_log") {
+    if (wants_help) {
+      PrintViewLogHelp(program);
+      return EXIT_SUCCESS;
+    }
+    return ViewLog(GetModuleVersion());
   }
 
   if (command == "check_gamelist") {
