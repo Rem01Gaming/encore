@@ -25,8 +25,10 @@
 
 #include "platform/binder/binder_monitor.h"
 #include "platform/binder/daemon_service.h"
+#include "platform/cpu/cpu_control.h"
 #include "platform/system/signal_handler.h"
 #include "platform/system/system_util.h"
+#include "platform/thermal/thermal_monitor.h"
 #include "tweaks/overlay_data_store.h"
 #include "util/log.h"
 #include "util/module_property.h"
@@ -104,8 +106,7 @@ void Daemon::RunMainLoop() {
   applier_.RunPerfCommon();
 
   if (!DaemonService::Get().Start()) {
-    Fail("Failed to start DaemonService",
-         "Failed to start DaemonService");
+    Fail("Failed to start DaemonService", "Failed to start DaemonService");
     return;
   }
 
@@ -160,6 +161,14 @@ int Daemon::Run() {
   }
 
   if (!LoadStartupFiles()) return EXIT_FAILURE;
+
+  if (!ThermalMonitor::Get().initialize()) {
+    LOGW("Failed to initialize ThermalMonitor");
+  }
+
+  if (!CpuControl::Get().initialize()) {
+    LOGW("Failed to initialize CpuControl");
+  }
 
   if (daemon(0, 0) != 0)
     return Fail("Failed to daemonize service", "Failed to daemonize service");

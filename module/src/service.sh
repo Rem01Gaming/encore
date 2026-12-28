@@ -44,6 +44,15 @@ while [ -z "$(getprop sys.boot_completed)" ]; do
 	sleep 40
 done
 
+# Load LKM
+FAS_KO="$MODDIR/encore_fas.ko"
+rmmod encore_fas
+if [ -f "$FAS_KO" ] && [ ! -d /sys/module/encore_fas ]; then
+	insmod "$FAS_KO" ||
+		PATH="/data/adb/ksu/bin:$PATH" ksud insmod "$FAS_KO" ||
+		log -p w -t EncoreTweaks "Failed to load encore_fas lkm (code $?)"
+fi
+
 # Handle case when 'default_gov' is performance
 default_gov_preferred_array="
 scx

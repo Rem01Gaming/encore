@@ -141,6 +141,49 @@ generate_gamelist() {
   [ $exit_code -gt 0 ] && abort_gamelist_error
 }
 
+detect_kmi() {
+	release="$(uname -r)"
+	branch="$(echo "$release" | grep -oE 'android[0-9]+' | head -n1)"
+	ver="$(echo "$release" | grep -oE '^[0-9]+\.[0-9]+' | head -n1)"
+
+	if [ -n "$branch" ]; then
+		echo "$branch-$ver"
+		return
+	fi
+
+	if command -v ksud >/dev/null 2>&1; then
+		kmi="$(ksud boot-info current-kmi 2>/dev/null)"
+		[ -n "$kmi" ] && echo "$kmi" && return
+	fi
+
+	case "$ver" in
+	6.1) echo "android14-6.1" ;;
+	6.6) echo "android15-6.6" ;;
+	6.12) echo "android16-6.12" ;;
+	6.18) echo "android17-6.18" ;;
+	esac
+}
+
+install_fas_lkm() {
+	[ "$ARCH" = "arm64" ] || return 0
+
+	kmi="$(detect_kmi)"
+	lkm_tmp="$TMPDIR/lkm/${kmi}_encore_fas.ko"
+	unzip -o "$ZIPFILE" "lkm/*" -d "$TMPDIR" >&2
+	[ -f "$lkm_tmp" ] && {
+		verify_extracted "$lkm_tmp" "$lkm_tmp".sha256
+		cp "$lkm_tmp" "$MODPATH/encore_fas.ko"
+		set_perm "$MODPATH/encore_fas.ko" 0 0 0644
+	}
+
+	rm -rf "$TMPDIR/lkm"
+	if [ -f "$MODPATH/encore_fas.ko" ]; then
+		ui_print "- Installed FAS LKM for $kmi"
+	else
+		ui_print "! No appropiate FAS LKM for $(uname -r), skipping"
+	fi
+}
+
 # Check Android version
 [ "$API" -lt 29 ] && abort_android_version
 
@@ -174,6 +217,9 @@ extract "$ZIPFILE" "libs/$ARCH_TMP/encored" "$TMPDIR"
 cp "$TMPDIR"/libs/"$ARCH_TMP"/* "$MODPATH/bin"
 rm -rf "$TMPDIR/libs"
 
+# Extract FAS kernel module
+install_fas_lkm
+
 # Extract webroot
 ui_print "- Extracting webroot"
 unzip -o "$ZIPFILE" "webroot/*" -d "$MODPATH" -x "*.sha256" >&2
@@ -183,6 +229,7 @@ unzip -o "$ZIPFILE" "webroot/*" -d "$MODPATH" -x "*.sha256" >&2
 [ -f /data/local/tmp/encore_logo.png ] && rm -f /data/local/tmp/encore_logo.png
 
 if [ "$KSU" = "true" ] || [ "$APATCH" = "true" ]; then
+    # They both have webui, only magisk lack webui
 	rm "$MODPATH/action.sh"
 
 	# cleanup old symlink on $PATH

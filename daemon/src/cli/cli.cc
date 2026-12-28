@@ -25,6 +25,7 @@
 #include <string>
 
 #include "app/daemon.h"
+#include "cli/fas_commands.h"
 #include "cli/log_commands.h"
 #include "data/game_registry.h"
 #include "platform/input/volume_key.h"
@@ -120,6 +121,7 @@ void PrintUsage(const std::string& program) {
       << "  volume_key_selector  Wait for a volume key press (0=up, 1=down)\n"
       << "  save_logs            Save logs and logcat to /sdcard/Download\n"
       << "  view_log             Follow the daemon log\n"
+      << "  fas                  Check the FAS module and record frame data\n"
       << "  version              Show version information\n"
       << "\nGlobal Options:\n"
       << "  -h, --help           Show this help message\n"
@@ -239,6 +241,10 @@ int Main(int argc, char* argv[]) {
       return EXIT_SUCCESS;
     }
     return ViewLog(GetModuleVersion());
+  }
+
+  if (command == "fas") {
+    return RunFas(program, argc - 1, argv + 1);
   }
 
   if (command == "check_gamelist") {

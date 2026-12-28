@@ -25,6 +25,13 @@ abort_verify() {
 	abort "*********************************************************"
 }
 
+# verify_extracted <file> <sha256>
+verify_extracted() {
+	file_path="$1"
+	hash_path="$2"
+	(echo "$(cat "$hash_path")  $file_path" | sha256sum -c -s -) || abort_verify "Checksum mismatch for $file_path"
+}
+
 # extract <zip> <file> <target dir>
 extract() {
 	zip=$1

@@ -1,0 +1,1 @@
+encore_add_library(encore_fas_client DEPS encore_fas encore_platform)

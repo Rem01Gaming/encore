@@ -16,13 +16,11 @@
 
 #include "tweaks/overlay_data_store.h"
 
-#include <dirent.h>
-#include <cstdlib>
 #include <unistd.h>
-#include <fstream>
-#include <sstream>
 
 #include <algorithm>
+#include <cstdlib>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -30,25 +28,15 @@
 #include <utility>
 #include <vector>
 
+#include "platform/cpu/cpu_control.h"
+#include "platform/thermal/thermal_monitor.h"
 #include "tweaks/overlay_layout.h"
 #include "util/log.h"
 
 namespace encore {
 namespace {
 
-constexpr char kCpufreqRoot[] = "/sys/devices/system/cpu/cpufreq";
-constexpr char kProcStat[] = "/proc/stat";
 constexpr char kAdrenoRoot[] = "/sys/class/kgsl/kgsl-3d0";
-constexpr char kThermalRoot[] = "/sys/class/thermal";
-constexpr char kBatteryTempPath[] = "/sys/class/power_supply/battery/temp";
-
-constexpr const char* kSocZonePrefixes[] = {"cpu-", "cpuss-", "gpuss-"};
-
-struct ThermalZones {
-  std::string battery;
-  std::vector<std::string> soc;
-};
-
 
 constexpr const char* kCurrentNowPaths[] = {
     "/sys/class/power_supply/battery/current_now",
@@ -72,94 +60,7 @@ std::optional<std::string> ReadTrimmed(const std::string& path) {
 }
 
 bool IsNumeric(const std::string& s) {
-  return !s.empty() &&
-         s.find_first_not_of("+-0123456789") == std::string::npos;
-}
-
-struct CpuTimes {
-  long long idle = 0;
-  long long total = 0;
-};
-
-std::map<int, CpuTimes> ReadProcStat() {
-  std::map<int, CpuTimes> result;
-  std::ifstream file(kProcStat);
-  std::string line;
-  while (std::getline(file, line)) {
-    if (line.rfind("cpu", 0) != 0) continue;
-    int index = -1;
-    if (sscanf(line.c_str(), "cpu%d", &index) != 1 || index < 0) continue;
-    CpuTimes times;
-    long long user = 0, nice = 0, system = 0, idle = 0, iowait = 0,
-              irq = 0, softirq = 0, steal = 0;
-    if (sscanf(line.c_str(), "cpu%*d %lld %lld %lld %lld %lld %lld %lld %lld",
-               &user, &nice, &system, &idle, &iowait, &irq, &softirq,
-               &steal) < 4) {
-      continue;
-    }
-    times.idle = idle + iowait;
-    times.total = user + nice + system + idle + iowait + irq + softirq +
-                  steal;
-    result[index] = times;
-  }
-  return result;
-}
-
-
-std::optional<int> LoadBetween(const std::vector<int>& cpus,
-                               const std::map<int, CpuTimes>& prev,
-                               const std::map<int, CpuTimes>& now) {
-  long long idle_delta = 0;
-  long long total_delta = 0;
-  for (int cpu : cpus) {
-    auto p = prev.find(cpu);
-    auto n = now.find(cpu);
-    if (p == prev.end() || n == now.end()) return std::nullopt;
-    idle_delta += n->second.idle - p->second.idle;
-    total_delta += n->second.total - p->second.total;
-  }
-  if (total_delta <= 0) return std::nullopt;
-  return static_cast<int>((100 * (total_delta - idle_delta)) / total_delta);
-}
-
-std::vector<int> ParseCpuList(std::string list) {
-  std::vector<int> cpus;
-  std::replace(list.begin(), list.end(), '-', ' ');
-  std::istringstream ss(list);
-  int cpu;
-  while (ss >> cpu) cpus.push_back(cpu);
-  return cpus;
-}
-
-ThermalZones ResolveThermalZones() {
-  ThermalZones zones;
-  DIR* dir = opendir(kThermalRoot);
-  if (dir == nullptr) return zones;
-  while (dirent* entry = readdir(dir)) {
-    const std::string name = entry->d_name;
-    if (name.rfind("thermal_zone", 0) != 0) continue;
-    const std::string base = std::string(kThermalRoot) + "/" + name;
-    const auto type = ReadTrimmed(base + "/type");
-    if (!type) continue;
-    if (*type == "battery") {
-      zones.battery = base + "/temp";
-      continue;
-    }
-    for (const char* prefix : kSocZonePrefixes) {
-      if (type->rfind(prefix, 0) == 0) {
-        zones.soc.push_back(base + "/temp");
-        break;
-      }
-    }
-  }
-  closedir(dir);
-  return zones;
-}
-
-std::optional<int> NormalizeCelsius(long long raw) {
-  const long long c = std::llabs(raw) >= 1000 ? raw / 1000 : raw;
-  if (c <= 0 || c > 150) return std::nullopt;
-  return static_cast<int>(c);
+  return !s.empty() && s.find_first_not_of("+-0123456789") == std::string::npos;
 }
 
 }  // namespace
@@ -203,33 +104,15 @@ std::optional<std::pair<long long, int>> OverlayDataStore::ReadAdreno() {
 }
 
 std::optional<int> OverlayDataStore::ReadSocTempC() {
-  static const ThermalZones zones = ResolveThermalZones();
-
-  std::optional<int> hottest;
-  for (const std::string& path : zones.soc) {
-    const auto raw = ReadInt(path);
-    if (!raw) continue;
-    const auto c = NormalizeCelsius(*raw);
-    if (c && (!hottest || *c > *hottest)) hottest = c;
+  if (const auto c = ThermalMonitor::Get().get_temp_socmax()) {
+    return static_cast<int>(*c);
   }
-  return hottest;
+  return std::nullopt;
 }
 
 std::optional<int> OverlayDataStore::ReadBatteryTempC() {
-  static const ThermalZones zones = ResolveThermalZones();
-  static const bool has_power_supply_temp =
-      access(kBatteryTempPath, F_OK) == 0;
-
-  if (!zones.battery.empty()) {
-    if (const auto raw = ReadInt(zones.battery)) {
-      if (const auto c = NormalizeCelsius(*raw)) return c;
-    }
-  }
-  if (has_power_supply_temp) {
-    if (const auto raw = ReadInt(kBatteryTempPath)) {
-      const long long c = *raw / 10;
-      if (c > 0 && c <= 150) return static_cast<int>(c);
-    }
+  if (const auto c = ThermalMonitor::Get().get_temp_battery()) {
+    return static_cast<int>(*c);
   }
   return std::nullopt;
 }
@@ -247,45 +130,27 @@ std::vector<OverlayRow> OverlayDataStore::CollectRows() {
   std::vector<OverlayRow> rows;
 
   static std::mutex mu;
-  static std::map<int, CpuTimes> prev_stat;
+  static CpuTimesSnapshot prev_stat;
   static std::map<int, int> last_load;
   std::lock_guard<std::mutex> lock(mu);
-  const std::map<int, CpuTimes> now_stat = ReadProcStat();
+  const CpuControl& cpu = CpuControl::Get();
+  const CpuTimesSnapshot now_stat = cpu.read_cpu_times();
   bool consumed_interval = false;
 
-  DIR* dir = opendir(kCpufreqRoot);
-  if (dir != nullptr) {
-    std::vector<std::string> names;
-    while (dirent* entry = readdir(dir)) {
-      std::string name = entry->d_name;
-      if (name.rfind("policy", 0) == 0) names.push_back(name);
+  for (const CpuControl::Policy& policy : cpu.policies()) {
+    const auto freq = cpu.get_current_freq(policy.id);
+    if (!freq) continue;
+    auto load = cpu.get_utilization(policy.id, prev_stat, now_stat);
+    if (load) {
+      last_load[policy.id] = *load;
+      consumed_interval = true;
+    } else if (auto it = last_load.find(policy.id); it != last_load.end()) {
+      load = it->second;
     }
-    closedir(dir);
-    std::sort(names.begin(), names.end());
 
-    for (const std::string& name : names) {
-      const std::string pdir = std::string(kCpufreqRoot) + "/" + name;
-      const auto freq = ReadInt(pdir + "/scaling_cur_freq");
-      if (!freq) continue;
-      std::optional<int> load;
-      if (const auto affected = ReadTrimmed(pdir + "/affected_cpus")) {
-        const std::vector<int> cpus = ParseCpuList(*affected);
-        if (!cpus.empty()) {
-          load = LoadBetween(cpus, prev_stat, now_stat);
-          if (load) {
-            last_load[cpus.front()] = *load;
-            consumed_interval = true;
-          } else if (auto it = last_load.find(cpus.front());
-                     it != last_load.end()) {
-            load = it->second;
-          }
-        }
-      }
-
-      rows.push_back({name,
-                      {std::to_string(*freq / 1000) + " MHz",
-                       load ? std::to_string(*load) + "%" : "--%"}});
-    }
+    rows.push_back({"policy" + std::to_string(policy.id),
+                    {std::to_string(*freq / 1000) + " MHz",
+                     load ? std::to_string(*load) + "%" : "--%"}});
   }
   if (consumed_interval || prev_stat.empty()) prev_stat = now_stat;
 
@@ -315,8 +180,8 @@ std::vector<OverlayRow> OverlayDataStore::CollectRows() {
 
 std::string OverlayDataStore::GetOverlayJson() {
   OverlayMinWidths min_widths;
-  min_widths.label = 7;                 // "battery"
-  min_widths.cells = {7, 4};            // "0000 MHz" / "0000 mA", "100%"
+  min_widths.label = 7;       // "battery"
+  min_widths.cells = {7, 4};  // "0000 MHz" / "0000 mA", "100%"
   return SerializeLines(AlignRows(CollectRows(), min_widths));
 }
 

@@ -1,6 +1,7 @@
 add_subdirectory(util)
 add_subdirectory(core)
 add_subdirectory(data)
+add_subdirectory(fas)
 add_subdirectory(platform)
 add_subdirectory(tweaks)
 add_subdirectory(app)

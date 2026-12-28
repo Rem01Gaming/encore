@@ -32,3 +32,21 @@ encore_add_test(tweaks_test
 encore_add_test(cli_test
     SOURCES cli/log_commands_test.cc
     DEPS encore_cli)
+
+add_library(fake_gui_old SHARED fas/fake_libgui.cc)
+add_library(fake_gui_new SHARED fas/fake_libgui.cc)
+target_compile_definitions(fake_gui_new PRIVATE NEW_QUEUE_BUFFER)
+
+encore_add_test(fas_test
+    SOURCES fas/recorder_test.cc
+    DEPS encore_fas_client)
+add_dependencies(fas_test fake_gui_old fake_gui_new)
+target_compile_definitions(fas_test PRIVATE
+    FAKE_GUI_OLD="$<TARGET_FILE:fake_gui_old>"
+    FAKE_GUI_NEW="$<TARGET_FILE:fake_gui_new>")
+encore_add_test(thermal_test
+    SOURCES platform/thermal_monitor_test.cc
+    DEPS encore_platform)
+encore_add_test(cpu_control_test
+    SOURCES platform/cpu_control_test.cc
+    DEPS encore_platform)
