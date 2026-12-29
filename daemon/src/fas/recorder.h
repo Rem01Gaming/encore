@@ -22,6 +22,7 @@
 
 #include <csignal>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -60,7 +61,7 @@ int OpenDevice(fas_version& version, std::string& error);
 
 bool Record(pid_t pid, std::ostream& out, unsigned seconds,
             const volatile std::sig_atomic_t& stop, Stats& stats,
-            std::string& error);
+            std::string& error, const std::function<void()>& on_started = {});
 
 }  // namespace fas
 }  // namespace encore
