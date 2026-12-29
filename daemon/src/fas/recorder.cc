@@ -34,6 +34,7 @@
 
 #include "fas/elf_symbols.h"
 #include "platform/cpu/cpu_control.h"
+#include "platform/gpu/gpu_control.h"
 #include "platform/thermal/thermal_monitor.h"
 
 namespace encore {
@@ -93,6 +94,12 @@ bool Drain(int fd, std::ostream& out, Stats& stats, bool& end,
     cpu_freqs_khz.push_back(CpuControl::Get().get_current_freq(policy.id));
   }
 
+  std::optional<GpuSample> gpu;
+  if (GpuControl::Get().available()) {
+    gpu = GpuSample{GpuControl::Get().get_current_freq(),
+                    GpuControl::Get().get_utilization()};
+  }
+
   std::array<fas_event, kBatch> events;
   for (;;) {
     const ssize_t bytes = read(fd, events.data(), sizeof(events));
@@ -108,7 +115,7 @@ bool Drain(int fd, std::ostream& out, Stats& stats, bool& end,
     const std::size_t count =
         static_cast<std::size_t>(bytes) / sizeof(fas_event);
     for (std::size_t i = 0; i < count; ++i) {
-      WriteCsvRow(out, events[i], soc_temp_c, batt_temp_c, cpu_freqs_khz);
+      WriteCsvRow(out, events[i], soc_temp_c, batt_temp_c, cpu_freqs_khz, gpu);
       ++stats.events;
       if (events[i].type == FAS_EVENT_QUEUE_ENTER) ++stats.frames;
       if (events[i].type == FAS_EVENT_LOST) {
@@ -122,17 +129,19 @@ bool Drain(int fd, std::ostream& out, Stats& stats, bool& end,
 
 }  // namespace
 
-void WriteCsvHeader(std::ostream& out, const std::vector<int>& cpu_policies) {
+void WriteCsvHeader(std::ostream& out, const std::vector<int>& cpu_policies,
+                    bool gpu) {
   out << "ts_ns,event,tid,cpu,surface,buffer,status,lost,exec_ns,delay_ns,"
          "ctx_vol,ctx_invol,soc_temp,batt_temp";
   for (int id : cpu_policies) out << ",cpu_freq_policy" << id << "_khz";
+  if (gpu) out << ",gpu_freq_khz,gpu_load_pct";
   out << '\n';
 }
 
-void WriteCsvRow(
-    std::ostream& out, const fas_event& ev, std::optional<int> soc_temp_c,
-    std::optional<int> batt_temp_c,
-    const std::vector<std::optional<std::uint32_t>>& cpu_freqs_khz) {
+void WriteCsvRow(std::ostream& out, const fas_event& ev,
+                 std::optional<int> soc_temp_c, std::optional<int> batt_temp_c,
+                 const std::vector<std::optional<std::uint32_t>>& cpu_freqs_khz,
+                 const std::optional<GpuSample>& gpu) {
   const bool lost = ev.type == FAS_EVENT_LOST;
   auto hex = [&](std::uint64_t value) {
     if (value != 0) out << "0x" << std::hex << value << std::dec;
@@ -163,6 +172,12 @@ void WriteCsvRow(
   for (const auto& khz : cpu_freqs_khz) {
     out << ',';
     if (khz) out << *khz;
+  }
+  if (gpu) {
+    out << ',';
+    if (gpu->freq_khz) out << *gpu->freq_khz;
+    out << ',';
+    if (gpu->load_pct) out << *gpu->load_pct;
   }
   out << '\n';
 }
@@ -265,7 +280,7 @@ bool Record(pid_t pid, std::ostream& out, unsigned seconds,
   for (const auto& policy : CpuControl::Get().policies()) {
     cpu_policies.push_back(policy.id);
   }
-  WriteCsvHeader(out, cpu_policies);
+  WriteCsvHeader(out, cpu_policies, GpuControl::Get().available());
   using Clock = std::chrono::steady_clock;
   const auto deadline = Clock::now() + std::chrono::seconds(seconds);
   bool end = false;

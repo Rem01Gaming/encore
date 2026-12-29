@@ -1,4 +1,3 @@
-import org.apache.tools.ant.filters.FixCrLfFilter
 import java.security.MessageDigest
 
 plugins {
@@ -67,7 +66,6 @@ androidComponents.onVariants { variant ->
 
         from("src") {
             exclude("module.prop", "bin/**", "banner.webp")
-            filter<FixCrLfFilter>("eol" to FixCrLfFilter.CrLf.newInstance("lf"))
         }
         from("src") {
             include("module.prop")
@@ -83,7 +81,6 @@ androidComponents.onVariants { variant ->
         from("src/bin") {
             into("bin")
             rename { it.removeSuffix(".sh") }
-            filter<FixCrLfFilter>("eol" to FixCrLfFilter.CrLf.newInstance("lf"))
         }
 
         from(project(":daemon").tasks.named("strip${variantCapped}DebugSymbols")) {

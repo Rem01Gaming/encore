@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef ENCORE_PLATFORM_CPU_UNIQUE_FD_H_
-#define ENCORE_PLATFORM_CPU_UNIQUE_FD_H_
+#ifndef ENCORE_PLATFORM_UNIQUE_FD_H_
+#define ENCORE_PLATFORM_UNIQUE_FD_H_
 
 #include <unistd.h>
 
@@ -43,4 +43,4 @@ class UniqueFd {
 
 }  // namespace encore
 
-#endif  // ENCORE_PLATFORM_CPU_UNIQUE_FD_H_
+#endif  // ENCORE_PLATFORM_UNIQUE_FD_H_

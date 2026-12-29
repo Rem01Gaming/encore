@@ -17,52 +17,21 @@
 #include "platform/cpu/cpu_control.h"
 
 #include <dirent.h>
-#include <fcntl.h>
-#include <sys/stat.h>
 
 #include <algorithm>
-#include <cerrno>
 #include <charconv>
 #include <sstream>
+
+#include "platform/sysfs.h"
 
 namespace encore {
 namespace {
 
-UniqueFd OpenRead(const std::string& path) {
-  return UniqueFd(open(path.c_str(), O_RDONLY | O_CLOEXEC));
-}
-
-UniqueFd OpenWrite(const std::string& path) {
-  int fd = open(path.c_str(), O_WRONLY | O_CLOEXEC);
-  struct stat info{};
-  if (fd < 0 && errno == EACCES && stat(path.c_str(), &info) == 0 &&
-      chmod(path.c_str(), (info.st_mode & 07777) | S_IWUSR) == 0) {
-    fd = open(path.c_str(), O_WRONLY | O_CLOEXEC);
-    chmod(path.c_str(), info.st_mode & 07777);
-  }
-  return UniqueFd(fd);
-}
-
-std::string Read(const UniqueFd& fd) {
-  if (fd.get() < 0) return {};
-  char buffer[8192];
-  ssize_t size;
-  do {
-    size = pread(fd.get(), buffer, sizeof(buffer), 0);
-  } while (size < 0 && errno == EINTR);
-  return size > 0 ? std::string(buffer, static_cast<std::size_t>(size))
-                  : std::string();
-}
-
-bool Write(const UniqueFd& fd, std::string_view value) {
-  if (fd.get() < 0) return false;
-  const std::string line = std::string(value) + '\n';
-  ssize_t size;
-  do {
-    size = pwrite(fd.get(), line.data(), line.size(), 0);
-  } while (size < 0 && errno == EINTR);
-  return size == static_cast<ssize_t>(line.size());
-}
+using sysfs::OpenRead;
+using sysfs::OpenWrite;
+using sysfs::Read;
+using sysfs::ReadList;
+using sysfs::Write;
 
 std::optional<std::uint32_t> ReadKhz(const UniqueFd& fd) {
   const std::string text = Read(fd);
@@ -71,15 +40,6 @@ std::optional<std::uint32_t> ReadKhz(const UniqueFd& fd) {
       std::from_chars(text.data(), text.data() + text.size(), value);
   if (result.ec != std::errc()) return std::nullopt;
   return value;
-}
-
-template <typename T>
-std::vector<T> ReadList(const UniqueFd& fd) {
-  const std::string text = Read(fd);
-  std::istringstream line(text.substr(0, text.find('\n')));
-  std::vector<T> values;
-  for (T value; line >> value;) values.push_back(value);
-  return values;
 }
 
 std::optional<int> ParsePolicyId(std::string_view name) {

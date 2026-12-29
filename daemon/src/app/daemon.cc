@@ -26,6 +26,7 @@
 #include "platform/binder/binder_monitor.h"
 #include "platform/binder/daemon_service.h"
 #include "platform/cpu/cpu_control.h"
+#include "platform/gpu/gpu_control.h"
 #include "platform/system/signal_handler.h"
 #include "platform/system/system_util.h"
 #include "platform/thermal/thermal_monitor.h"
@@ -168,6 +169,10 @@ int Daemon::Run() {
 
   if (!CpuControl::Get().initialize()) {
     LOGW("Failed to initialize CpuControl");
+  }
+
+  if (!GpuControl::Get().initialize()) {
+    LOGW("Failed to initialize GpuControl");
   }
 
   if (daemon(0, 0) != 0)

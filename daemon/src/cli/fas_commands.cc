@@ -30,6 +30,7 @@
 
 #include "fas/recorder.h"
 #include "platform/cpu/cpu_control.h"
+#include "platform/gpu/gpu_control.h"
 #include "platform/thermal/thermal_monitor.h"
 #include "util/paths.h"
 
@@ -165,6 +166,9 @@ int Record(const std::string& program, int argc, char* argv[]) {
   }
   if (!CpuControl::Get().initialize(CpuControl::Access::kReadOnly)) {
     std::cerr << "WARNING: CPU frequencies are unavailable.\n";
+  }
+  if (!GpuControl::Get().initialize(GpuControl::Access::kReadOnly)) {
+    std::cerr << "WARNING: GPU data is unavailable.\n";
   }
 
   fas::Stats stats;

@@ -47,6 +47,9 @@ target_compile_definitions(fas_test PRIVATE
 encore_add_test(thermal_test
     SOURCES platform/thermal_monitor_test.cc
     DEPS encore_platform)
+encore_add_test(gpu_control_test
+    SOURCES platform/gpu_control_test.cc
+    DEPS encore_platform)
 encore_add_test(cpu_control_test
     SOURCES platform/cpu_control_test.cc
     DEPS encore_platform)

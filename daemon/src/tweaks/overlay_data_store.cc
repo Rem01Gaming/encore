@@ -16,27 +16,22 @@
 
 #include "tweaks/overlay_data_store.h"
 
-#include <unistd.h>
-
-#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <map>
 #include <mutex>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "platform/cpu/cpu_control.h"
+#include "platform/gpu/gpu_control.h"
 #include "platform/thermal/thermal_monitor.h"
 #include "tweaks/overlay_layout.h"
 #include "util/log.h"
 
 namespace encore {
 namespace {
-
-constexpr char kAdrenoRoot[] = "/sys/class/kgsl/kgsl-3d0";
 
 constexpr const char* kCurrentNowPaths[] = {
     "/sys/class/power_supply/battery/current_now",
@@ -84,23 +79,6 @@ std::optional<long long> OverlayDataStore::ReadBatteryCurrentMa() {
     }
   }
   return std::nullopt;
-}
-
-std::optional<std::pair<long long, int>> OverlayDataStore::ReadAdreno() {
-  static const bool available = access(kAdrenoRoot, F_OK) == 0;
-  if (!available) return std::nullopt;
-
-  const std::string root = kAdrenoRoot;
-  auto freq_hz = ReadInt(root + "/gpuclk");
-  if (!freq_hz) freq_hz = ReadInt(root + "/devfreq/cur_freq");
-  if (!freq_hz) return std::nullopt;
-
-  int busy = -1;
-  if (const auto raw = ReadTrimmed(root + "/gpu_busy_percentage")) {
-    busy = std::atoi(raw->c_str());
-  }
-  if (busy < 0) return std::nullopt;
-  return std::make_pair(*freq_hz / 1000000, std::min(busy, 100));
 }
 
 std::optional<int> OverlayDataStore::ReadSocTempC() {
@@ -154,10 +132,12 @@ std::vector<OverlayRow> OverlayDataStore::CollectRows() {
   }
   if (consumed_interval || prev_stat.empty()) prev_stat = now_stat;
 
-  if (const auto gpu = ReadAdreno()) {
-    rows.push_back({"adreno",
-                    {std::to_string(gpu->first) + " MHz",
-                     std::to_string(gpu->second) + "%"}});
+  const GpuControl& gpu = GpuControl::Get();
+  if (const auto freq = gpu.get_current_freq()) {
+    const auto load = gpu.get_utilization();
+    rows.push_back({std::string(gpu.name()),
+                    {std::to_string(*freq / 1000) + " MHz",
+                     load ? std::to_string(*load) + "%" : "--%"}});
   }
 
   if (const auto c = ReadSocTempC()) {

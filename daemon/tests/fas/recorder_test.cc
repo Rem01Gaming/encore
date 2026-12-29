@@ -79,6 +79,19 @@ TEST(FasCsv, CpuFrequencyColumns) {
   EXPECT_EQ(out.str(), "0,queue_enter,0,0,,,,,0,0,0,0,42,31,1800000,\n");
 }
 
+TEST(FasCsv, GpuColumns) {
+  std::ostringstream header;
+  WriteCsvHeader(header, {0}, true);
+  EXPECT_TRUE(header.str().ends_with(
+      ",cpu_freq_policy0_khz,gpu_freq_khz,gpu_load_pct\n"));
+
+  fas_event ev{};
+  ev.type = FAS_EVENT_QUEUE_ENTER;
+  std::ostringstream out;
+  WriteCsvRow(out, ev, 42, 31, {1800000}, GpuSample{585000, std::nullopt});
+  EXPECT_EQ(out.str(), "0,queue_enter,0,0,,,,,0,0,0,0,42,31,1800000,585000,\n");
+}
+
 class FasFiles : public ::testing::Test {
  protected:
   void SetUp() override {

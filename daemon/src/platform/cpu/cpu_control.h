@@ -24,7 +24,7 @@
 #include <string_view>
 #include <vector>
 
-#include "platform/cpu/unique_fd.h"
+#include "platform/unique_fd.h"
 
 namespace encore {
 

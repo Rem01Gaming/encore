@@ -39,14 +39,23 @@ struct Stats {
   bool target_exited = false;
 };
 
-// Adds one cpu_freq_policyN_khz column per ID, in the given order.
+struct GpuSample {
+  std::optional<std::uint32_t> freq_khz;
+  std::optional<int> load_pct;
+};
+
+// Adds one cpu_freq_policyN_khz column per ID, in the given order, then the
+// GPU columns if `gpu` is true. Rows must match: pass a GpuSample to
+// WriteCsvRow exactly when the header has the GPU columns.
 void WriteCsvHeader(std::ostream& out,
-                    const std::vector<int>& cpu_policies = {});
+                    const std::vector<int>& cpu_policies = {},
+                    bool gpu = false);
 void WriteCsvRow(
     std::ostream& out, const fas_event& event,
     std::optional<int> soc_temp_c = std::nullopt,
     std::optional<int> batt_temp_c = std::nullopt,
-    const std::vector<std::optional<std::uint32_t>>& cpu_freqs_khz = {});
+    const std::vector<std::optional<std::uint32_t>>& cpu_freqs_khz = {},
+    const std::optional<GpuSample>& gpu = std::nullopt);
 
 pid_t FindProcess(const std::string& target,
                   const std::string& proc_dir = "/proc");
