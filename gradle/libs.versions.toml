@@ -1,7 +1,7 @@
 [versions]
 #noinspection GradleDependency,AndroidGradlePluginVersion
 agp = "9.3.2"
-zygoteloader = "7bd72165bc"
+zygoteloader = "f3ff06de13"
 
 [plugins]
 agp-app = { id = "com.android.application", version.ref = "agp" }
