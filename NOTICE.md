@@ -5,7 +5,7 @@ This project, Encore Tweaks, incorporates code from the following open source pr
 ## Apache License 2.0
 This project, Encore Tweaks, is licensed under the Apache License, Version 2.0.
 
-    Copyright (C) 2024-2025 Rem01Gaming
+    Copyright (C) 2024-2026 Rem01Gaming
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this project except in compliance with the License.
@@ -172,6 +172,42 @@ The following third-party components are used in this project:
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
     THE SOFTWARE.
+
+## Encore FAS (GNU v2 License)
+**Component:** Frame aware scheduling
+
+    Copyright (C) 2026 Rem01Gaming
+
+    This program is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 2 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License along
+    with this program; if not, see <https://www.gnu.org/licenses/>.
+
+## KallRecon (GNU v2 License)
+**Component:** Bundled with Encore FAS for kernel symbol finder
+
+    Copyright (C) 2026 dere3046
+
+    This program is free software; you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation; either version 2 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License along
+    with this program; if not, see <https://www.gnu.org/licenses/>.
 
 ## Zygote Loader (MIT License)
 **Component:** Zygisk functionality
