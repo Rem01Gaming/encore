@@ -218,7 +218,8 @@ cp "$TMPDIR"/libs/"$ARCH_TMP"/* "$MODPATH/bin"
 rm -rf "$TMPDIR/libs"
 
 # Extract FAS kernel module
-install_fas_lkm
+rmmod encore_fas
+[ ! -f "/dev/encore_fas" ] && install_fas_lkm
 
 # Extract webroot
 ui_print "- Extracting webroot"
