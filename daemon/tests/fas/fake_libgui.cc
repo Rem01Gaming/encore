@@ -19,9 +19,10 @@ struct ANativeWindowBuffer;
 
 namespace android {
 
+struct SurfaceQueueBufferOutput;
+
 class Surface {
  public:
-  struct SurfaceQueueBufferOutput;
   int dequeueBuffer(ANativeWindowBuffer** buffer, int* fence);
 #ifdef NEW_QUEUE_BUFFER
   int queueBuffer(ANativeWindowBuffer* buffer, int fence,
