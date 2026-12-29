@@ -97,18 +97,11 @@ class FasFiles : public ::testing::Test {
   void SetUp() override {
     dir_ = std::filesystem::temp_directory_path() / "encore_fas_test";
     std::filesystem::remove_all(dir_);
-    std::filesystem::create_directories(dir_ / "42");
+    std::filesystem::create_directories(dir_);
   }
   void TearDown() override { std::filesystem::remove_all(dir_); }
   std::filesystem::path dir_;
 };
-
-TEST_F(FasFiles, FindsProcessByExactName) {
-  std::ofstream(dir_ / "42" / "cmdline") << std::string("com.game\0x", 10);
-  EXPECT_EQ(FindProcess("com.game", dir_), 42);
-  EXPECT_EQ(FindProcess("com.gam", dir_), -1);
-  EXPECT_EQ(FindProcess("123", dir_), 123);
-}
 
 TEST_F(FasFiles, PrefersSystemLibgui) {
   std::ofstream(dir_ / "maps") << "1-2 r-xp 0 0:0 1 /vendor/lib64/libgui.so\n"

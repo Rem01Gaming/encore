@@ -47,10 +47,10 @@ void PrintHelp(const std::string& program) {
       << "Usage: " << program << " fas <SUBCOMMAND>\n\n"
       << "Subcommands:\n"
       << "  status               Check the FAS kernel module\n"
-      << "  record <target> [-o <file>] [-d <seconds>]\n"
+      << "  record <pid> [-o <file>] [-d <seconds>]\n"
       << "                       Attach to a game and save FAS data to CSV\n\n"
       << "Arguments:\n"
-      << "  <target>             Package name of a running game, or a PID\n"
+      << "  <pid>                PID of a running game process\n"
       << "  -o <file>            Output file (default: /sdcard/Download/...)\n"
       << "  -d <seconds>         Stop after this long (default: until CTRL+C "
          "or game exit)\n";
@@ -126,10 +126,11 @@ int Record(const std::string& program, int argc, char* argv[]) {
     return EXIT_FAILURE;
   }
 
-  const pid_t pid = fas::FindProcess(target);
-  if (pid < 0) {
-    std::cerr << "ERROR: " << target << " is not running. Start the game "
-              << "first.\n";
+  pid_t pid = -1;
+  const char* end = target.data() + target.size();
+  const auto [ptr, ec] = std::from_chars(target.data(), end, pid);
+  if (ec != std::errc{} || ptr != end || pid <= 0) {
+    std::cerr << "ERROR: Invalid PID: " << target << '\n';
     return EXIT_FAILURE;
   }
   if (output.empty()) output = DefaultOutput(target);

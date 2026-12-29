@@ -182,28 +182,6 @@ void WriteCsvRow(std::ostream& out, const fas_event& ev,
   out << '\n';
 }
 
-pid_t FindProcess(const std::string& target, const std::string& proc_dir) {
-  auto parse = [](const std::string& text) {
-    pid_t pid = -1;
-    const char* end = text.data() + text.size();
-    const auto [ptr, ec] = std::from_chars(text.data(), end, pid);
-    return ec == std::errc{} && ptr == end && pid > 0 ? pid : -1;
-  };
-  if (const pid_t pid = parse(target); pid > 0) return pid;
-  if (target.empty()) return -1;
-
-  std::error_code ec;
-  std::filesystem::directory_iterator it(proc_dir, ec);
-  for (; !ec && it != std::filesystem::directory_iterator(); it.increment(ec)) {
-    const pid_t pid = parse(it->path().filename().string());
-    if (pid <= 0) continue;
-    std::ifstream file(it->path() / "cmdline", std::ios::binary);
-    std::string name;
-    if (std::getline(file, name, '\0') && name == target) return pid;
-  }
-  return -1;
-}
-
 std::string FindLibgui(const std::string& maps_file) {
   std::ifstream maps(maps_file);
   std::string line;
