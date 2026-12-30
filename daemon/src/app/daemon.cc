@@ -49,7 +49,8 @@ std::string RemoveNullChar(std::string raw) {
 
 Daemon::Daemon()
     : applier_(config_, mitigations_),
-      delegate_(&applier_, &BinderMonitor::Get()),
+      collector_(&config_),
+      delegate_(&applier_, &BinderMonitor::Get(), &collector_),
       controller_(&games_, &config_, &delegate_) {
   DaemonService::Get().SetCallbacks(DaemonService::Callbacks{
       .get_status_json = [this] { return controller_.GetStatusJson(); },
@@ -190,6 +191,7 @@ int Daemon::Run() {
                 "Failed to initialize file watcher");
   }
 
+  collector_.Start();
   RunMainLoop();
 
   LOGW("Encore Tweaks daemon exited");

@@ -211,6 +211,20 @@ void ProfileController::EvaluateLocked() {
   }
   applied_ = next;
 
+  // The most recently foregrounded game, while it can be seen.
+  pid_t fas_target = 0;
+  std::string fas_package;
+  if (prefs.fas_verbose_data_collection && screen_awake_) {
+    for (auto it = foreground_.rbegin(); it != foreground_.rend(); ++it) {
+      if (games_->IsGameRegistered(it->package)) {
+        fas_target = it->pid;
+        fas_package = it->package;
+        break;
+      }
+    }
+  }
+  delegate_->SetFasTarget(fas_target, fas_package);
+
   if (next.dnd && !dnd_active_) {
     dnd_active_ = true;
     delegate_->SetDoNotDisturb(true);

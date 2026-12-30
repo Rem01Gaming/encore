@@ -25,7 +25,6 @@
 #include <array>
 #include <cerrno>
 #include <charconv>
-#include <chrono>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -218,9 +217,8 @@ int OpenDevice(fas_version& version, std::string& error) {
   return -1;
 }
 
-bool Record(pid_t pid, std::ostream& out, unsigned seconds,
-            const volatile std::sig_atomic_t& stop, Stats& stats,
-            std::string& error, const std::function<void()>& on_started) {
+bool Record(pid_t pid, std::ostream& out, const std::atomic<bool>& stop,
+            Stats& stats, std::string& error) {
   const std::string proc = "/proc/" + std::to_string(pid);
   const std::string mapped = FindLibgui(proc + "/maps");
   if (mapped.empty()) {
@@ -259,11 +257,8 @@ bool Record(pid_t pid, std::ostream& out, unsigned seconds,
     cpu_policies.push_back(policy.id);
   }
   WriteCsvHeader(out, cpu_policies, GpuControl::Get().available());
-  if (on_started) on_started();
-  using Clock = std::chrono::steady_clock;
-  const auto deadline = Clock::now() + std::chrono::seconds(seconds);
   bool end = false;
-  while (!end && !stop && (seconds == 0 || Clock::now() < deadline)) {
+  while (!end && !stop) {
     pollfd event{device.get(), POLLIN, 0};
     if (poll(&event, 1, kPollMs) < 0 && errno != EINTR) {
       error = Errno("poll");

@@ -121,7 +121,7 @@ void PrintUsage(const std::string& program) {
       << "  volume_key_selector  Wait for a volume key press (0=up, 1=down)\n"
       << "  save_logs            Save logs and logcat to /sdcard/Download\n"
       << "  view_log             Follow the daemon log\n"
-      << "  fas                  Check the FAS module and record frame data\n"
+      << "  fas                  Show FAS module information\n"
       << "  version              Show version information\n"
       << "\nGlobal Options:\n"
       << "  -h, --help           Show this help message\n"

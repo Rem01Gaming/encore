@@ -43,6 +43,13 @@ class FakeDelegate : public ProfileController::Delegate {
     toasts.push_back(package);
   }
 
+  void SetFasTarget(pid_t pid, const std::string& package) override {
+    fas_target = pid;
+    fas_package = package;
+  }
+
+  pid_t fas_target = 0;
+  std::string fas_package;
   bool user_dnd = false;
   std::vector<Profile> applied;
   std::vector<bool> dnd_calls;
@@ -83,6 +90,26 @@ class ProfileControllerTest : public testing::Test {
   std::chrono::steady_clock::time_point now_{};
   ProfileController controller_;
 };
+
+TEST_F(ProfileControllerTest, TargetsVisibleGameForFasCollection) {
+  Start();
+  controller_.OnForegroundChanged(100, 1000, kGame, true);
+  EXPECT_EQ(delegate_.fas_target, 0);  // Off by default.
+
+  ConfigStore::Preferences prefs;
+  prefs.fas_verbose_data_collection = true;
+  config_.SetPreferences(prefs);
+  controller_.Reevaluate();
+  EXPECT_EQ(delegate_.fas_target, 100);
+
+  controller_.OnScreenChanged(false);
+  EXPECT_EQ(delegate_.fas_target, 0);
+  controller_.OnScreenChanged(true);
+  EXPECT_EQ(delegate_.fas_target, 100);
+
+  controller_.OnForegroundChanged(100, 1000, "", false);
+  EXPECT_EQ(delegate_.fas_target, 0);
+}
 
 TEST_F(ProfileControllerTest, DoesNothingBeforeInitialize) {
   controller_.Reevaluate();

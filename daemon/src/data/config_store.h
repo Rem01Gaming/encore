@@ -37,6 +37,8 @@ class ConfigStore {
     bool use_device_mitigation = false;
     bool disable_tweaks = false;
     int log_level = 4;
+    bool fas_verbose_data_collection = false;
+    int fas_verbose_data_retention_days = 4;
   };
 
   struct CpuGovernor {

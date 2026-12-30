@@ -85,6 +85,12 @@ bool ConfigStore::SaveConfig(const std::string& config_path) {
   prefs_obj.AddMember("disable_tweaks", config_.preferences.disable_tweaks,
                       allocator);
   prefs_obj.AddMember("log_level", config_.preferences.log_level, allocator);
+  prefs_obj.AddMember("fas_verbose_data_collection",
+                      config_.preferences.fas_verbose_data_collection,
+                      allocator);
+  prefs_obj.AddMember("fas_verbose_data_retention_days",
+                      config_.preferences.fas_verbose_data_retention_days,
+                      allocator);
   doc.AddMember("preferences", prefs_obj, allocator);
 
   // Serialize CPU governor
@@ -194,7 +200,9 @@ bool ConfigStore::CreateDefaultConfig() {
             .enforce_lite_mode = false,
             .use_device_mitigation = false,
             .disable_tweaks = false,
-            .log_level = 4
+            .log_level = 4,
+            .fas_verbose_data_collection = false,
+            .fas_verbose_data_retention_days = 7
         },
         .cpu_governor = {
             .balance = default_governor,
@@ -236,6 +244,18 @@ bool ConfigStore::ParseConfig(const rapidjson::Document& doc) {
 
     if (prefs.HasMember("log_level") && prefs["log_level"].IsInt()) {
       new_config.preferences.log_level = prefs["log_level"].GetInt();
+    }
+
+    if (prefs.HasMember("fas_verbose_data_collection") &&
+        prefs["fas_verbose_data_collection"].IsBool()) {
+      new_config.preferences.fas_verbose_data_collection =
+          prefs["fas_verbose_data_collection"].GetBool();
+    }
+
+    if (prefs.HasMember("fas_verbose_data_retention_days") &&
+        prefs["fas_verbose_data_retention_days"].IsInt()) {
+      new_config.preferences.fas_verbose_data_retention_days =
+          prefs["fas_verbose_data_retention_days"].GetInt();
     }
   }
 

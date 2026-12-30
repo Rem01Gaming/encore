@@ -38,7 +38,7 @@ add_library(fake_gui_new SHARED fas/fake_libgui.cc)
 target_compile_definitions(fake_gui_new PRIVATE NEW_QUEUE_BUFFER)
 
 encore_add_test(fas_test
-    SOURCES fas/recorder_test.cc
+    SOURCES fas/collector_test.cc fas/recorder_test.cc
     DEPS encore_fas_client)
 add_dependencies(fas_test fake_gui_old fake_gui_new)
 target_compile_definitions(fas_test PRIVATE

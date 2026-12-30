@@ -22,8 +22,6 @@ namespace encore {
 inline constexpr char kNotifyTitle[] = "Encore Tweaks";
 inline constexpr char kLogTag[] = "EncoreTweaks";
 
-// Runtime state lives under kConfigDir; the module itself is installed in
-// kModulePath by the root manager.
 inline constexpr char kConfigDir[] = "/data/adb/.config/encore";
 inline constexpr char kModulePath[] = "/data/adb/modules/encore";
 
@@ -37,6 +35,8 @@ inline constexpr char kDefaultCpuGovFile[] =
     "/data/adb/.config/encore/default_cpu_gov";
 inline constexpr char kGamelistFile[] =
     "/data/adb/.config/encore/gamelist.json";
+
+inline constexpr char kFasDataDir[] = "/data/adb/.config/encore/fas_data";
 
 inline constexpr char kModulePropFile[] =
     "/data/adb/modules/encore/module.prop";

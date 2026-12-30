@@ -38,4 +38,8 @@ void AndroidDelegate::ShowBoostToast(const std::string& package) {
   DaemonService::Get().ShowToast(kToastLengthShort, "Boosting " + package);
 }
 
+void AndroidDelegate::SetFasTarget(pid_t pid, const std::string& package) {
+  collector_->SetTarget(pid, package);
+}
+
 }  // namespace encore

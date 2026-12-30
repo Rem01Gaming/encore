@@ -53,6 +53,7 @@ class Daemon {
   ConfigStore config_;
   DeviceMitigationStore mitigations_;
   ProfileApplier applier_;
+  fas::Collector collector_;
   AndroidDelegate delegate_;
   ProfileController controller_;
   std::unique_ptr<ConfigWatcher> watcher_;

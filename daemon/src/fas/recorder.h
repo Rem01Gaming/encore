@@ -20,9 +20,8 @@
 #include <encore_fas_uapi.h>
 #include <sys/types.h>
 
-#include <csignal>
+#include <atomic>
 #include <cstdint>
-#include <functional>
 #include <optional>
 #include <ostream>
 #include <string>
@@ -59,9 +58,8 @@ std::string FindLibgui(const std::string& maps_file);
 
 int OpenDevice(fas_version& version, std::string& error);
 
-bool Record(pid_t pid, std::ostream& out, unsigned seconds,
-            const volatile std::sig_atomic_t& stop, Stats& stats,
-            std::string& error, const std::function<void()>& on_started = {});
+bool Record(pid_t pid, std::ostream& out, const std::atomic<bool>& stop,
+            Stats& stats, std::string& error);
 
 }  // namespace fas
 }  // namespace encore

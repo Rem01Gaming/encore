@@ -123,7 +123,7 @@ void WriteDaemonLog(const fs::path& to, const std::string& module_version,
   AppendFile(paths.log_file, out);
 }
 
-void CopyPstore(const fs::path& from, const fs::path& to) {
+void CopyDirectory(const fs::path& from, const fs::path& to) {
   std::error_code ec;
   fs::create_directories(to, ec);
   for (fs::directory_iterator it(from, ec), end; !ec && it != end;
@@ -221,7 +221,8 @@ int SaveLogs(const std::string& module_version, const LogPaths& paths) {
 
   WriteDaemonLog(dir / "encore.log", module_version, paths);
   CopyIfExists(paths.config_dir + "/sysmon.log", dir / "sysmon.log");
-  CopyPstore(paths.pstore_dir, dir / "pstore");
+  CopyDirectory(paths.pstore_dir, dir / "pstore");
+  CopyDirectory(paths.config_dir + "/fas_data", dir / "fas_data");
 
   if (!Run({"logcat", "-b", "main,system,crash", "-d", "-v", "threadtime", "-v",
             "year"},
