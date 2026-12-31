@@ -141,26 +141,56 @@ generate_gamelist() {
   [ $exit_code -gt 0 ] && abort_gamelist_error
 }
 
+format_kmi() {
+	case "$1" in
+	android17-6.18)
+		if [ -n "$2" ] && [ "$2" -lt 6 ]; then
+			echo "$1-kg5"
+		else
+			echo "$1-kg6"
+		fi
+		;;
+	*) echo "$1" ;;
+	esac
+}
+
+parse_kmi() {
+	ver="$(echo "$1" | grep -oE '^[0-9]+\.[0-9]+' | head -n1)"
+	tag="$(echo "$1" | grep -oE 'android[0-9]+(-[0-9]+([^0-9A-Za-z]|$))?' | head -n1)"
+	[ -n "$ver" ] && [ -n "$tag" ] || return 1
+	gen="$(echo "$tag" | sed -nE 's/^android[0-9]+-([0-9]+).*/\1/p')"
+	format_kmi "${tag%%-*}-$ver" "$gen"
+}
+
+
+kmi_from_modules() {
+	[ -n "$1" ] || return 1
+
+	dirs="$(for dir in /vendor/lib/modules /vendor_dlkm/lib/modules /system_dlkm/lib/modules; do
+		[ -d "$dir" ] && readlink -f "$dir"
+	done | sort -u)"
+	[ -n "$dirs" ] || return 1
+
+	# shellcheck disable=SC2086
+	vermagic="$(find $dirs -name '*.ko' -exec cat {} + 2>/dev/null |
+		tr '\0' '\n' |
+		grep -a -m1 "^vermagic=$1\.[^ ]*android[0-9]")"
+	parse_kmi "${vermagic#vermagic=}"
+}
+
 detect_kmi() {
 	release="$(uname -r)"
-	branch="$(echo "$release" | grep -oE 'android[0-9]+' | head -n1)"
-	ver="$(echo "$release" | grep -oE '^[0-9]+\.[0-9]+' | head -n1)"
+	parse_kmi "$release" && return
 
-	if [ -n "$branch" ]; then
-		echo "$branch-$ver"
-		return
-	fi
+	running="$(echo "$release" | grep -oE '^[0-9]+\.[0-9]+' | head -n1)"
+	kmi="$(kmi_from_modules "$running")"
+	[ -n "$kmi" ] && echo "$kmi" && return
 
-	if command -v ksud >/dev/null 2>&1; then
-		kmi="$(ksud boot-info current-kmi 2>/dev/null)"
-		[ -n "$kmi" ] && echo "$kmi" && return
-	fi
-
-	case "$ver" in
+	case "$running" in
 	6.1) echo "android14-6.1" ;;
 	6.6) echo "android15-6.6" ;;
 	6.12) echo "android16-6.12" ;;
-	6.18) echo "android17-6.18" ;;
+	6.18) format_kmi "android17-6.18" ;;
 	esac
 }
 
