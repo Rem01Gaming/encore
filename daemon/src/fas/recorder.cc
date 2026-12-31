@@ -51,6 +51,8 @@ const char* EventName(std::uint16_t type) {
       return "dequeue_ret";
     case FAS_EVENT_QUEUE_ENTER:
       return "queue_enter";
+    case FAS_EVENT_CANCEL_ENTER:
+      return "cancel_enter";
     case FAS_EVENT_LOST:
       return "lost";
     default:
@@ -117,6 +119,7 @@ bool Drain(int fd, std::ostream& out, Stats& stats, bool& end,
       WriteCsvRow(out, events[i], soc_temp_c, batt_temp_c, cpu_freqs_khz, gpu);
       ++stats.events;
       if (events[i].type == FAS_EVENT_QUEUE_ENTER) ++stats.frames;
+      if (events[i].type == FAS_EVENT_CANCEL_ENTER) ++stats.cancels;
       if (events[i].type == FAS_EVENT_LOST) {
         stats.lost += static_cast<std::uint32_t>(events[i].arg);
       }

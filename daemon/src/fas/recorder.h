@@ -35,6 +35,7 @@ inline constexpr char kDevicePath[] = "/dev/encore_fas";
 struct Stats {
   std::uint64_t events = 0;
   std::uint64_t frames = 0;
+  std::uint64_t cancels = 0;
   std::uint64_t lost = 0;
   bool target_exited = false;
 };

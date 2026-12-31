@@ -48,6 +48,21 @@ TEST(FasCsv, DequeueReturn) {
   EXPECT_EQ(Row(ev), "100,dequeue_ret,7,3,0xabc,0xdef,0,,5,6,1,2,,\n");
 }
 
+TEST(FasCsv, CancelEnter) {
+  fas_event ev{};
+  ev.ts_ns = 100;
+  ev.type = FAS_EVENT_CANCEL_ENTER;
+  ev.tid = 7;
+  ev.cpu = 3;
+  ev.surface = 0xabc;
+  ev.buffer = 0xdef;
+  ev.exec_ns = 5;
+  ev.delay_ns = 6;
+  ev.ctx_vol = 1;
+  ev.ctx_invol = 2;
+  EXPECT_EQ(Row(ev), "100,cancel_enter,7,3,0xabc,0xdef,,,5,6,1,2,,\n");
+}
+
 TEST(FasCsv, LostWithoutSchedStats) {
   fas_event ev{};
   ev.ts_ns = 100;
@@ -113,7 +128,7 @@ TEST(FasElf, FindsWindowHooks) {
   std::vector<Probe> probes;
   std::string error;
   ASSERT_TRUE(FindSurfaceProbes(FAKE_GUI, probes, error)) << error;
-  EXPECT_EQ(probes.size(), 2u);
+  EXPECT_EQ(probes.size(), 3u);
 }
 
 TEST(FasElf, RejectsLibguiWithoutWindowHooks) {

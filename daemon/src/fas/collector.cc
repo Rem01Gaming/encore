@@ -159,8 +159,8 @@ bool Collector::RecordSession(pid_t pid) {
   if (stats.events == 0) {
     fs::remove(path, ec);
   } else {
-    LOGI_TAG("FasCollector", "Saved {} frames ({} lost) to {}", stats.frames,
-             stats.lost, path);
+    LOGI_TAG("FasCollector", "Saved {} frames ({} cancels, {} lost) to {}",
+             stats.frames, stats.cancels, stats.lost, path);
   }
   return ok;
 }

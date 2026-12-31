@@ -39,6 +39,8 @@ constexpr KnownSymbol kKnownSymbols[] = {
      FAS_PROBE_DEQUEUE},
     {"_ZN7android7Surface16hook_queueBufferEP13ANativeWindowP19ANativeWindowBufferi",
      FAS_PROBE_QUEUE},
+     {"_ZN7android7Surface17hook_cancelBufferEP13ANativeWindowP19ANativeWindowBufferi",
+     FAS_PROBE_CANCEL},
 };
 
 std::uint32_t KindOf(std::string_view name) {
@@ -133,8 +135,8 @@ bool FindSurfaceProbes(const std::string& library, std::vector<Probe>& probes,
     return std::any_of(probes.begin(), probes.end(),
                        [&](const Probe& p) { return p.kind == kind; });
   };
-  if (!has(FAS_PROBE_DEQUEUE) || !has(FAS_PROBE_QUEUE)) {
-    error = "Surface::hook_dequeueBuffer/hook_queueBuffer not found in " + library;
+  if (!has(FAS_PROBE_DEQUEUE) || !has(FAS_PROBE_QUEUE) || !has(FAS_PROBE_CANCEL)) {
+    error = "Required sf symbols are not found in " + library;
     return false;
   }
   return true;

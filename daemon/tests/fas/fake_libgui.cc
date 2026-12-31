@@ -29,6 +29,8 @@ class Surface {
                                 ANativeWindowBuffer** buffer, int* fence);
   static int hook_queueBuffer(ANativeWindow* window,
                               ANativeWindowBuffer* buffer, int fence);
+  static int hook_cancelBuffer(ANativeWindow* window,
+                               ANativeWindowBuffer* buffer, int fence);
 #endif
 };
 
@@ -41,6 +43,9 @@ int Surface::hook_dequeueBuffer(ANativeWindow*, ANativeWindowBuffer**, int*) {
 }
 int Surface::hook_queueBuffer(ANativeWindow*, ANativeWindowBuffer*, int) {
   return 1;
+}
+int Surface::hook_cancelBuffer(ANativeWindow*, ANativeWindowBuffer*, int) {
+  return 2;
 }
 #endif
 
