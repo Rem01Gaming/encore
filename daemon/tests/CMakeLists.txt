@@ -33,17 +33,17 @@ encore_add_test(cli_test
     SOURCES cli/log_commands_test.cc
     DEPS encore_cli)
 
-add_library(fake_gui_old SHARED fas/fake_libgui.cc)
-add_library(fake_gui_new SHARED fas/fake_libgui.cc)
-target_compile_definitions(fake_gui_new PRIVATE NEW_QUEUE_BUFFER)
+add_library(fake_gui SHARED fas/fake_libgui.cc)
+add_library(fake_gui_no_hooks SHARED fas/fake_libgui.cc)
+target_compile_definitions(fake_gui_no_hooks PRIVATE NO_WINDOW_HOOKS)
 
 encore_add_test(fas_test
     SOURCES fas/collector_test.cc fas/recorder_test.cc
     DEPS encore_fas_client)
-add_dependencies(fas_test fake_gui_old fake_gui_new)
+add_dependencies(fas_test fake_gui fake_gui_no_hooks)
 target_compile_definitions(fas_test PRIVATE
-    FAKE_GUI_OLD="$<TARGET_FILE:fake_gui_old>"
-    FAKE_GUI_NEW="$<TARGET_FILE:fake_gui_new>")
+    FAKE_GUI="$<TARGET_FILE:fake_gui>"
+    FAKE_GUI_NO_HOOKS="$<TARGET_FILE:fake_gui_no_hooks>")
 encore_add_test(thermal_test
     SOURCES platform/thermal_monitor_test.cc
     DEPS encore_platform)

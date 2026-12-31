@@ -109,13 +109,17 @@ TEST_F(FasFiles, PrefersSystemLibgui) {
   EXPECT_EQ(FindLibgui(dir_ / "maps"), "/system/lib64/libgui.so");
 }
 
-TEST(FasElf, FindsBothQueueBufferSignatures) {
-  for (const char* library : {FAKE_GUI_OLD, FAKE_GUI_NEW}) {
-    std::vector<Probe> probes;
-    std::string error;
-    ASSERT_TRUE(FindSurfaceProbes(library, probes, error)) << error;
-    EXPECT_EQ(probes.size(), 2u);
-  }
+TEST(FasElf, FindsWindowHooks) {
+  std::vector<Probe> probes;
+  std::string error;
+  ASSERT_TRUE(FindSurfaceProbes(FAKE_GUI, probes, error)) << error;
+  EXPECT_EQ(probes.size(), 2u);
+}
+
+TEST(FasElf, RejectsLibguiWithoutWindowHooks) {
+  std::vector<Probe> probes;
+  std::string error;
+  EXPECT_FALSE(FindSurfaceProbes(FAKE_GUI_NO_HOOKS, probes, error));
 }
 
 TEST(FasElf, RejectsNonElf) {

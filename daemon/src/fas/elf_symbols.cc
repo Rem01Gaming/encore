@@ -29,23 +29,21 @@ namespace encore {
 namespace fas {
 namespace {
 
-constexpr std::string_view kDequeueSymbols[] = {
-    "_ZN7android7Surface13dequeueBufferEPP19ANativeWindowBufferPi",
-    "_ZN7android7Surface21dequeueBufferInternalEP13ANativeWindowPP19ANativeWindowBufferPi",
+struct KnownSymbol {
+  std::string_view name;
+  std::uint32_t kind;
 };
 
-constexpr std::string_view kQueueSymbols[] = {
-    "_ZN7android7Surface11queueBufferEP19ANativeWindowBufferi",
-    "_ZN7android7Surface11queueBufferEP19ANativeWindowBufferiPNS_24SurfaceQueueBufferOutputE",
-    "_ZN7android7Surface19queueBufferInternalEP13ANativeWindowP19ANativeWindowBufferi",
+constexpr KnownSymbol kKnownSymbols[] = {
+    {"_ZN7android7Surface18hook_dequeueBufferEP13ANativeWindowPP19ANativeWindowBufferPi",
+     FAS_PROBE_DEQUEUE},
+    {"_ZN7android7Surface16hook_queueBufferEP13ANativeWindowP19ANativeWindowBufferi",
+     FAS_PROBE_QUEUE},
 };
 
 std::uint32_t KindOf(std::string_view name) {
-  for (std::string_view dequeue : kDequeueSymbols) {
-    if (name == dequeue) return FAS_PROBE_DEQUEUE;
-  }
-  for (std::string_view queue : kQueueSymbols) {
-    if (name == queue) return FAS_PROBE_QUEUE;
+  for (const KnownSymbol& symbol : kKnownSymbols) {
+    if (name == symbol.name) return symbol.kind;
   }
   return FAS_PROBE_NONE;
 }
@@ -136,7 +134,7 @@ bool FindSurfaceProbes(const std::string& library, std::vector<Probe>& probes,
                        [&](const Probe& p) { return p.kind == kind; });
   };
   if (!has(FAS_PROBE_DEQUEUE) || !has(FAS_PROBE_QUEUE)) {
-    error = "Surface::dequeueBuffer/queueBuffer not found in " + library;
+    error = "Surface::hook_dequeueBuffer/hook_queueBuffer not found in " + library;
     return false;
   }
   return true;

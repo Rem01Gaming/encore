@@ -14,31 +14,34 @@
  * limitations under the License.
  */
 
-// Stand-in exporting the libgui symbols that the recorder probes.
+struct ANativeWindow;
 struct ANativeWindowBuffer;
 
 namespace android {
 
-struct SurfaceQueueBufferOutput;
-
 class Surface {
  public:
+#ifdef NO_WINDOW_HOOKS
   int dequeueBuffer(ANativeWindowBuffer** buffer, int* fence);
-#ifdef NEW_QUEUE_BUFFER
-  int queueBuffer(ANativeWindowBuffer* buffer, int fence,
-                  SurfaceQueueBufferOutput* output);
-#else
   int queueBuffer(ANativeWindowBuffer* buffer, int fence);
+#else
+  static int hook_dequeueBuffer(ANativeWindow* window,
+                                ANativeWindowBuffer** buffer, int* fence);
+  static int hook_queueBuffer(ANativeWindow* window,
+                              ANativeWindowBuffer* buffer, int fence);
 #endif
 };
 
+#ifdef NO_WINDOW_HOOKS
 int Surface::dequeueBuffer(ANativeWindowBuffer**, int*) { return 0; }
-#ifdef NEW_QUEUE_BUFFER
-int Surface::queueBuffer(ANativeWindowBuffer*, int, SurfaceQueueBufferOutput*) {
+int Surface::queueBuffer(ANativeWindowBuffer*, int) { return 1; }
+#else
+int Surface::hook_dequeueBuffer(ANativeWindow*, ANativeWindowBuffer**, int*) {
+  return 0;
+}
+int Surface::hook_queueBuffer(ANativeWindow*, ANativeWindowBuffer*, int) {
   return 1;
 }
-#else
-int Surface::queueBuffer(ANativeWindowBuffer*, int) { return 1; }
 #endif
 
 }  // namespace android
