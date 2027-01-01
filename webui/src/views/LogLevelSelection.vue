@@ -110,6 +110,7 @@ onBeforeUnmount(async () => {
 })
 
 async function selectLogLevel(level) {
+  level = Number(level)
   selectedLevel.value = level
 
   try {

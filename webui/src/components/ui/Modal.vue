@@ -18,7 +18,7 @@
           </p>
         </div>
 
-        <div class="overflow-y-auto px-2">
+        <div class="scrollbar-hidden overflow-y-auto px-2">
           <slot />
         </div>
 

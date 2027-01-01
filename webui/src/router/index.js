@@ -12,6 +12,7 @@ import GameSettings from '@/views/GameSettings.vue'
 import LanguageSelection from '@/views/LanguageSelection.vue'
 import LogLevelSelection from '@/views/LogLevelSelection.vue'
 import DeviceMitigation from '@/views/DeviceMitigation.vue'
+import FasData from '@/views/FasData.vue'
 
 const routes = [
   {
@@ -60,6 +61,11 @@ const routes = [
     path: '/settings/log_level',
     name: 'LogLevelSelection',
     component: LogLevelSelection,
+  },
+  {
+    path: '/settings/fas_data',
+    name: 'FasData',
+    component: FasData,
   },
 
   // catch-all route

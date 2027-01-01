@@ -17,6 +17,13 @@ export const useEncoreConfigStore = defineStore('encoreConfig', () => {
     () => config.value?.preferences?.use_device_mitigation ?? false,
   )
   const isDisableTweaksEnabled = computed(() => config.value?.preferences?.disable_tweaks ?? false)
+  const isFasDataCollectionEnabled = computed(
+    () => config.value?.preferences?.fas_verbose_data_collection ?? false,
+  )
+  // 4 is the daemon's fallback when the key is missing
+  const fasDataRetentionDays = computed(
+    () => config.value?.preferences?.fas_verbose_data_retention_days ?? 4,
+  )
   const isLoaded = computed(() => config.value !== null)
 
   const configPath = '/data/adb/.config/encore/config.json'
@@ -96,6 +103,16 @@ export const useEncoreConfigStore = defineStore('encoreConfig', () => {
     config.value.preferences.disable_tweaks = enabled
   }
 
+  function setFasDataCollection(enabled) {
+    ensureConfigStructure()
+    config.value.preferences.fas_verbose_data_collection = enabled
+  }
+
+  function setFasDataRetentionDays(days) {
+    ensureConfigStructure()
+    config.value.preferences.fas_verbose_data_retention_days = days
+  }
+
   function updateConfig(newConfig) {
     if (!config.value) {
       throw new Error('Config not loaded')
@@ -123,6 +140,8 @@ export const useEncoreConfigStore = defineStore('encoreConfig', () => {
     logLevel,
     isDeviceMitigationEnabled,
     isDisableTweaksEnabled,
+    isFasDataCollectionEnabled,
+    fasDataRetentionDays,
     isLoaded,
 
     loadConfig,
@@ -131,6 +150,8 @@ export const useEncoreConfigStore = defineStore('encoreConfig', () => {
     setLogLevel,
     setDeviceMitigation,
     setDisableTweaks,
+    setFasDataCollection,
+    setFasDataRetentionDays,
     updateConfig,
   }
 })

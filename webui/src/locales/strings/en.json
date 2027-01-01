@@ -69,6 +69,10 @@
     "disable_tweaks": {
       "title": "Disable Tweaks",
       "description": "Disable all performance tweaks set by Encore Tweaks"
+    },
+    "fas_data": {
+      "title": "FAS Data Collection",
+      "description": "Record frame data from your games"
     }
   },
   "game_settings": {
@@ -81,7 +85,9 @@
     "dnd_mode": "Do Not Disturb",
     "dnd_mode_description": "Block notifications and calls while gaming",
     "launch_app": "Launch",
-    "app_info": "App info"
+    "app_info": "App info",
+    "profile": "Profile",
+    "profile_description": "Applied while this game is in the foreground"
   },
   "language_selection": {
     "title": "Language",
@@ -142,5 +148,13 @@
     "cancel": "Cancel",
     "warning": "Warning",
     "ok": "Okay"
+  },
+  "fas_data": {
+    "title": "FAS Data Collection",
+    "toggle_title": "Collect verbose frame data",
+    "retention_title": "Data retention",
+    "days": "{days} days",
+    "forever": "Forever",
+    "brief": "While playing games, frame events will be saved as CSV files which later can be used for analysis. This feature is intended for developers only."
   }
 }
