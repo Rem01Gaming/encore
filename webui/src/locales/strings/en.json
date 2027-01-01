@@ -86,8 +86,7 @@
     "dnd_mode_description": "Block notifications and calls while gaming",
     "launch_app": "Launch",
     "app_info": "App info",
-    "profile": "Profile",
-    "profile_description": "Applied while this game is in the foreground"
+    "profile": "Profile"
   },
   "language_selection": {
     "title": "Language",

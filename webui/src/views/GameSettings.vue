@@ -147,12 +147,11 @@
                         {{ $t('game_settings.profile') }}
                       </h3>
                       <p class="text-xs text-on-surface-variant mt-1">
-                        {{ $t('game_settings.profile_description') }}
+                        {{ presetLabel }}
                       </p>
                     </div>
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
-                    <span class="text-sm text-on-surface-variant">{{ presetLabel }}</span>
                     <div
                       class="w-7 h-7 rounded-full bg-surface-dim flex items-center justify-center shrink-0"
                     >
