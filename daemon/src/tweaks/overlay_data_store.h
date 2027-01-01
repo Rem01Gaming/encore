@@ -27,8 +27,9 @@ namespace encore {
 
 class OverlayDataStore {
  public:
-  static std::string GetOverlayJson();
-  static std::vector<OverlayRow> CollectRows();
+  static std::string GetOverlayJson(std::optional<int> fps = std::nullopt);
+  static std::vector<OverlayRow> CollectRows(
+      std::optional<int> fps = std::nullopt);
 
  private:
   static std::optional<long long> ReadInt(const std::string& path);

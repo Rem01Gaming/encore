@@ -36,7 +36,8 @@ class AndroidDelegate : public ProfileController::Delegate {
   bool IsDoNotDisturbEnabled() override;
   void SetDoNotDisturb(bool enabled) override;
   void ShowBoostToast(const std::string& package) override;
-  void SetFasTarget(pid_t pid, const std::string& package) override;
+  void SetFasTarget(pid_t pid, const std::string& package,
+                    bool record) override;
 
  private:
   const ProfileApplier* const applier_;

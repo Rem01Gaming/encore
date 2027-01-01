@@ -49,8 +49,7 @@ class ProfileController {
 
     virtual void ShowBoostToast(const std::string& package) = 0;
 
-    // The game process to collect FAS data from, or zero for none.
-    virtual void SetFasTarget(pid_t, const std::string&) {}
+    virtual void SetFasTarget(pid_t, const std::string&, bool /*record*/) {}
   };
 
   ProfileController(const GameRegistry* games, const ConfigStore* config,

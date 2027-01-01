@@ -23,10 +23,12 @@
 #include <condition_variable>
 #include <ctime>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 
 #include "data/config_store.h"
+#include "fas/frame_meter.h"
 #include "util/paths.h"
 
 namespace encore {
@@ -47,11 +49,16 @@ class Collector {
 
   void Start();
 
-  void SetTarget(pid_t pid, const std::string& package);
+  void SetTarget(pid_t pid, const std::string& package, bool record);
+
+  std::optional<int> ReadFps();
 
  private:
   void Loop();
-  bool RecordSession(pid_t pid);
+ 
+  bool FpsWanted() const;
+
+  bool RunSession(pid_t pid, const std::string& package, bool record);
 
   const ConfigStore* const config_;
   const std::string dir_;
@@ -60,9 +67,11 @@ class Collector {
   std::condition_variable changed_;
   pid_t target_ = 0;
   std::string target_package_;
+  bool target_record_ = false;
   unsigned generation_ = 0;
   bool quit_ = false;
   std::atomic<bool> cancel_{false};
+  FrameMeter meter_;
   std::thread thread_;
 };
 

@@ -78,27 +78,39 @@ class Fd {
   int fd_;
 };
 
-bool Drain(int fd, std::ostream& out, Stats& stats, bool& end,
-           std::string& error) {
+/**
+ * Consumes all pending events of a session.
+ *
+ * @param fd    registered FAS device
+ * @param out   CSV destination, may be null
+ * @param meter frame rate meter, may be null
+ * @param stats receives the event counters
+ * @param end   set once the session has no more events
+ * @param error receives the failure reason
+ * @return false on failure
+ */
+bool Drain(int fd, std::ostream* out, FrameMeter* meter, Stats& stats,
+           bool& end, std::string& error) {
   std::optional<int> soc_temp_c;
   std::optional<int> batt_temp_c;
-  if (const auto temp = ThermalMonitor::Get().get_temp_socmax()) {
-    soc_temp_c = static_cast<int>(*temp);
-  }
-  if (const auto temp = ThermalMonitor::Get().get_temp_battery()) {
-    batt_temp_c = static_cast<int>(*temp);
-  }
-
-  // Sampled once per drain, like the temperatures.
   std::vector<std::optional<std::uint32_t>> cpu_freqs_khz;
-  for (const auto& policy : CpuControl::Get().policies()) {
-    cpu_freqs_khz.push_back(CpuControl::Get().get_current_freq(policy.id));
-  }
-
   std::optional<GpuSample> gpu;
-  if (GpuControl::Get().available()) {
-    gpu = GpuSample{GpuControl::Get().get_current_freq(),
-                    GpuControl::Get().get_utilization()};
+
+  // Sampled once per drain.
+  if (out) {
+    if (const auto temp = ThermalMonitor::Get().get_temp_socmax()) {
+      soc_temp_c = static_cast<int>(*temp);
+    }
+    if (const auto temp = ThermalMonitor::Get().get_temp_battery()) {
+      batt_temp_c = static_cast<int>(*temp);
+    }
+    for (const auto& policy : CpuControl::Get().policies()) {
+      cpu_freqs_khz.push_back(CpuControl::Get().get_current_freq(policy.id));
+    }
+    if (GpuControl::Get().available()) {
+      gpu = GpuSample{GpuControl::Get().get_current_freq(),
+                      GpuControl::Get().get_utilization()};
+    }
   }
 
   std::array<fas_event, kBatch> events;
@@ -116,7 +128,13 @@ bool Drain(int fd, std::ostream& out, Stats& stats, bool& end,
     const std::size_t count =
         static_cast<std::size_t>(bytes) / sizeof(fas_event);
     for (std::size_t i = 0; i < count; ++i) {
-      WriteCsvRow(out, events[i], soc_temp_c, batt_temp_c, cpu_freqs_khz, gpu);
+      if (out) {
+        WriteCsvRow(*out, events[i], soc_temp_c, batt_temp_c, cpu_freqs_khz,
+                    gpu);
+      }
+      if (meter && events[i].type == FAS_EVENT_QUEUE_ENTER) {
+        meter->AddFrame(events[i].surface, events[i].ts_ns);
+      }
       ++stats.events;
       if (events[i].type == FAS_EVENT_QUEUE_ENTER) ++stats.frames;
       if (events[i].type == FAS_EVENT_CANCEL_ENTER) ++stats.cancels;
@@ -220,8 +238,8 @@ int OpenDevice(fas_version& version, std::string& error) {
   return -1;
 }
 
-bool Record(pid_t pid, std::ostream& out, const std::atomic<bool>& stop,
-            Stats& stats, std::string& error) {
+bool Record(pid_t pid, std::ostream* out, const std::atomic<bool>& stop,
+            Stats& stats, std::string& error, FrameMeter* meter) {
   const std::string proc = "/proc/" + std::to_string(pid);
   const std::string mapped = FindLibgui(proc + "/maps");
   if (mapped.empty()) {
@@ -255,21 +273,25 @@ bool Record(pid_t pid, std::ostream& out, const std::atomic<bool>& stop,
     return false;
   }
 
-  std::vector<int> cpu_policies;
-  for (const auto& policy : CpuControl::Get().policies()) {
-    cpu_policies.push_back(policy.id);
+  if (out) {
+    std::vector<int> cpu_policies;
+    for (const auto& policy : CpuControl::Get().policies()) {
+      cpu_policies.push_back(policy.id);
+    }
+    WriteCsvHeader(*out, cpu_policies, GpuControl::Get().available());
   }
-  WriteCsvHeader(out, cpu_policies, GpuControl::Get().available());
+  if (meter) meter->Start(FrameMeter::Now());
   bool end = false;
   while (!end && !stop) {
+    if (!out && meter && !meter->Demanded(FrameMeter::Now())) break;
     pollfd event{device.get(), POLLIN, 0};
     if (poll(&event, 1, kPollMs) < 0 && errno != EINTR) {
       error = Errno("poll");
       return false;
     }
     stats.target_exited = (event.revents & POLLHUP) != 0;
-    if (!Drain(device.get(), out, stats, end, error)) return false;
-    if (!out.flush()) {
+    if (!Drain(device.get(), out, meter, stats, end, error)) return false;
+    if (out && !out->flush()) {
       error = "failed to write the CSV file";
       return false;
     }
@@ -282,11 +304,11 @@ bool Record(pid_t pid, std::ostream& out, const std::atomic<bool>& stop,
     }
     while (!end) {
       const std::uint64_t before = stats.events;
-      if (!Drain(device.get(), out, stats, end, error)) return false;
+      if (!Drain(device.get(), out, meter, stats, end, error)) return false;
       if (stats.events == before) break;
     }
   }
-  if (!out.flush()) {
+  if (out && !out->flush()) {
     error = "failed to write the CSV file";
     return false;
   }

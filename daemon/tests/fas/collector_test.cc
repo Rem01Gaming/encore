@@ -72,6 +72,24 @@ TEST_F(FasData, DoesNotReuseFileNames) {
                   .ends_with("_2.csv"));
 }
 
+TEST(FrameMeterTest, ReportsBusiestSurfaceAfterOneWindow) {
+  constexpr std::uint64_t kSecond = FrameMeter::kWindowNs;
+  FrameMeter meter;
+  EXPECT_FALSE(meter.Demanded(0));
+  EXPECT_FALSE(meter.ReadFps(0));
+  EXPECT_TRUE(meter.Demanded(0));
+  EXPECT_FALSE(meter.Demanded(FrameMeter::kDemandNs));
+
+  meter.Start(0);
+  for (int i = 0; i < 120; ++i) meter.AddFrame(1, i * kSecond / 60);
+  meter.AddFrame(2, 2 * kSecond - 1);
+  EXPECT_EQ(meter.ReadFps(2 * kSecond - 1), 60);
+  EXPECT_EQ(meter.ReadFps(5 * kSecond), 0);
+
+  meter.Stop();
+  EXPECT_FALSE(meter.ReadFps(6 * kSecond));
+}
+
 }  // namespace
 }  // namespace fas
 }  // namespace encore

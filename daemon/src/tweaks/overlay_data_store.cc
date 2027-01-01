@@ -104,8 +104,12 @@ std::optional<int> OverlayDataStore::ReadBatteryLevelPct() {
   return std::nullopt;
 }
 
-std::vector<OverlayRow> OverlayDataStore::CollectRows() {
+std::vector<OverlayRow> OverlayDataStore::CollectRows(std::optional<int> fps) {
   std::vector<OverlayRow> rows;
+
+  if (fps) {
+    rows.push_back({"framerate", {std::to_string(*fps) + " FPS", ""}});
+  }
 
   static std::mutex mu;
   static CpuTimesSnapshot prev_stat;
@@ -158,11 +162,11 @@ std::vector<OverlayRow> OverlayDataStore::CollectRows() {
   return rows;
 }
 
-std::string OverlayDataStore::GetOverlayJson() {
+std::string OverlayDataStore::GetOverlayJson(std::optional<int> fps) {
   OverlayMinWidths min_widths;
   min_widths.label = 7;       // "battery"
   min_widths.cells = {7, 4};  // "0000 MHz" / "0000 mA", "100%"
-  return SerializeLines(AlignRows(CollectRows(), min_widths));
+  return SerializeLines(AlignRows(CollectRows(fps), min_widths));
 }
 
 }  // namespace encore

@@ -27,6 +27,8 @@
 #include <string>
 #include <vector>
 
+#include "fas/frame_meter.h"
+
 namespace encore {
 namespace fas {
 
@@ -59,8 +61,20 @@ std::string FindLibgui(const std::string& maps_file);
 
 int OpenDevice(fas_version& version, std::string& error);
 
-bool Record(pid_t pid, std::ostream& out, const std::atomic<bool>& stop,
-            Stats& stats, std::string& error);
+/**
+ * Traces the frames of a process until it exits or the caller stops it.
+ *
+ * @param pid   process to trace
+ * @param out   CSV destination, or null to only feed the meter, in which case
+ *              tracing also ends once the meter is no longer read
+ * @param stop  set to end the session
+ * @param stats receives the event counters
+ * @param error receives the failure reason
+ * @param meter receives queued frames, may be null
+ * @return false on failure
+ */
+bool Record(pid_t pid, std::ostream* out, const std::atomic<bool>& stop,
+            Stats& stats, std::string& error, FrameMeter* meter = nullptr);
 
 }  // namespace fas
 }  // namespace encore

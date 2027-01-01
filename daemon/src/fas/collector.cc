@@ -91,16 +91,31 @@ void Collector::Start() {
   if (!thread_.joinable()) thread_ = std::thread([this] { Loop(); });
 }
 
-void Collector::SetTarget(pid_t pid, const std::string& package) {
+void Collector::SetTarget(pid_t pid, const std::string& package, bool record) {
   {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (pid == target_) return;
+    if (pid == target_ && record == target_record_) return;
     target_ = pid;
     target_package_ = package;
+    target_record_ = record;
     ++generation_;
     cancel_ = true;
   }
   changed_.notify_all();
+}
+
+std::optional<int> Collector::ReadFps() {
+  const auto fps = meter_.ReadFps(FrameMeter::Now());
+  {
+    // Pairs with the predicate in Loop() so the wakeup is not lost.
+    std::lock_guard<std::mutex> lock(mutex_);
+  }
+  changed_.notify_all();
+  return fps;
+}
+
+bool Collector::FpsWanted() const {
+  return meter_.Demanded(FrameMeter::Now()) && access(kDevicePath, F_OK) == 0;
 }
 
 void Collector::Loop() {
@@ -109,6 +124,8 @@ void Collector::Loop() {
   int attempts = 0;
   while (!quit_) {
     const pid_t pid = target_;
+    const std::string package = target_package_;
+    const bool record = target_record_;
     const unsigned generation = generation_;
     cancel_ = false;
     if (pid != last) attempts = 0;
@@ -117,7 +134,8 @@ void Collector::Loop() {
     lock.unlock();
     PruneData(dir_, config_->GetPreferences().fas_verbose_data_retention_days,
               std::time(nullptr));
-    const bool failed = pid != 0 && !RecordSession(pid);
+    const bool failed = pid != 0 && (record || FpsWanted()) &&
+                        !RunSession(pid, package, record);
     lock.lock();
 
     const auto changed = [this, generation] {
@@ -126,13 +144,17 @@ void Collector::Loop() {
     if (failed && ++attempts < kMaxAttempts) {
       changed_.wait_for(lock, kRetryDelay, changed);
     } else {
-      changed_.wait_for(lock, kPruneInterval, changed);
-      while (pid != 0 && !changed()) changed_.wait(lock, changed);
+      const bool on_demand = pid != 0 && !record && !failed;
+      const auto woken = [this, changed, on_demand] {
+        return changed() || (on_demand && FpsWanted());
+      };
+      changed_.wait_for(lock, kPruneInterval, woken);
+      while (pid != 0 && !woken()) changed_.wait(lock, woken);
     }
   }
 }
 
-bool Collector::RecordSession(pid_t pid) {
+bool Collector::RunSession(pid_t pid, const std::string& package, bool record) {
   fas_version version{};
   std::string error;
   const int fd = OpenDevice(version, error);
@@ -143,19 +165,26 @@ bool Collector::RecordSession(pid_t pid) {
   close(fd);
 
   std::error_code ec;
-  fs::create_directories(dir_, ec);
-  const std::string path =
-      NewDataPath(dir_, target_package_, std::time(nullptr));
-  std::ofstream out(path, std::ios::trunc);
-  if (!out) {
-    LOGE_TAG("FasCollector", "Cannot write {}", path);
-    return false;
+  std::string path;
+  std::ofstream out;
+  if (record) {
+    fs::create_directories(dir_, ec);
+    path = NewDataPath(dir_, package, std::time(nullptr));
+    out.open(path, std::ios::trunc);
+    if (!out) {
+      LOGE_TAG("FasCollector", "Cannot write {}", path);
+      return false;
+    }
   }
 
   Stats stats;
-  const bool ok = Record(pid, out, cancel_, stats, error);
+  const bool ok = Record(pid, record ? &out : nullptr, cancel_, stats, error,
+                         &meter_);
+  meter_.Stop();
+  if (!ok) LOGW_TAG("FasCollector", "Tracing PID {} failed: {}", pid, error);
+  if (!record) return ok;
+
   out.close();
-  if (!ok) LOGW_TAG("FasCollector", "Recording PID {} failed: {}", pid, error);
   if (stats.events == 0) {
     fs::remove(path, ec);
   } else {

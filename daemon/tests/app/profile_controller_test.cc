@@ -43,13 +43,16 @@ class FakeDelegate : public ProfileController::Delegate {
     toasts.push_back(package);
   }
 
-  void SetFasTarget(pid_t pid, const std::string& package) override {
+  void SetFasTarget(pid_t pid, const std::string& package,
+                    bool record) override {
+    fas_record = record;
     fas_target = pid;
     fas_package = package;
   }
 
   pid_t fas_target = 0;
   std::string fas_package;
+  bool fas_record = false;
   bool user_dnd = false;
   std::vector<Profile> applied;
   std::vector<bool> dnd_calls;
@@ -94,13 +97,15 @@ class ProfileControllerTest : public testing::Test {
 TEST_F(ProfileControllerTest, TargetsVisibleGameForFasCollection) {
   Start();
   controller_.OnForegroundChanged(100, 1000, kGame, true);
-  EXPECT_EQ(delegate_.fas_target, 0);  // Off by default.
+  EXPECT_EQ(delegate_.fas_target, 100);
+  EXPECT_FALSE(delegate_.fas_record);
 
   ConfigStore::Preferences prefs;
   prefs.fas_verbose_data_collection = true;
   config_.SetPreferences(prefs);
   controller_.Reevaluate();
   EXPECT_EQ(delegate_.fas_target, 100);
+  EXPECT_TRUE(delegate_.fas_record);
 
   controller_.OnScreenChanged(false);
   EXPECT_EQ(delegate_.fas_target, 0);
